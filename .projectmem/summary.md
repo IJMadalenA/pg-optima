@@ -26,7 +26,6 @@ Compose.
 - Fase 4: NUL en SQL se rechaza dos veces por defensa en profundidad: schema HTTP devuelve 422 sin invocar el orquestador y validate_input_sql devuelve syntax_error (CLI termina con run REJECTED). [src/pg_optima/core/sql_guard.py]
 
 ## Notes
-- gotcha: Fase 2 quedó sin mutation score porque mutmut/cosmic-ray no están instalados y no se añaden dependencias; script/plan de mutación listo, ejecutar en worktree temporal cuando se autorice la herramienta. Cobertura infra 93 %. [docs/superpowers/plans/2026-12-10-phase-2-sandbox.md]
 - Test probe — check writer access; will delete note not possible. Ignore.
 - New feature: feat: add llm pricing, openai-compatible provider and fake provider [src/pg_optima/infra/llm/__init__.py]
 - New feature: feat: persist audit runs and iterations [src/pg_optima/config/settings.py]
@@ -36,6 +35,7 @@ Compose.
 - New feature: feat: expose phase 4 audit API and CLI [src/pg_optima/cli/main.py]
 - Merge: merge: phase 4 audit API and CLI
 - gotcha: el contenedor app no monta el código; tras cambiar src/ hay que reconstruir con `docker compose up -d --build app` antes de probar HTTP. Un contenedor viejo puede devolver 404 en /api/v1/health aunque los tests pasen. [docker-compose.yml]
+- New feature: feat: add phase 5 evaluation suite [evals/runner.py]
 
 ## Key files
 - `pricing.py`
