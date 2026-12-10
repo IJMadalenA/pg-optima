@@ -6,8 +6,7 @@ network or real LLM is involved.
 """
 
 import json
-from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
@@ -73,9 +72,7 @@ class _FakeOrchestrator:
                     )
                 ],
             )
-            orchestrator = AuditOrchestrator(
-                provider, executor, DjangoAuditRepository(), settings
-            )
+            orchestrator = AuditOrchestrator(provider, executor, DjangoAuditRepository(), settings)
             return orchestrator.run(sql, **kwargs)
         finally:
             executor.close()
@@ -124,7 +121,7 @@ def _json(response: Any) -> Any:
 
 
 def _audit_run(run_id: str) -> AuditRun:
-    return AuditRun.objects.get(pk=UUID(run_id))
+    return cast(Any, AuditRun).objects.get(pk=UUID(run_id))
 
 
 def test_health_returns_ok_with_real_databases() -> None:
@@ -330,6 +327,4 @@ def test_api_responses_do_not_leak_credentials() -> None:
     for response in responses:
         text = response.content.decode("utf-8", errors="replace")
         for marker in LEAK_MARKERS:
-            assert marker not in text, (
-                f"response leaked {marker!r}: {text[:400]!r}"
-            )
+            assert marker not in text, f"response leaked {marker!r}: {text[:400]!r}"

@@ -5,7 +5,6 @@ orchestrator is injected through Django settings; no network is used.
 """
 
 import json
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -72,9 +71,7 @@ class _FakeOrchestrator:
                     )
                 ],
             )
-            orchestrator = AuditOrchestrator(
-                provider, executor, DjangoAuditRepository(), settings
-            )
+            orchestrator = AuditOrchestrator(provider, executor, DjangoAuditRepository(), settings)
             return orchestrator.run(sql, **kwargs)
         finally:
             executor.close()
