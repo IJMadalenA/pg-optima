@@ -58,4 +58,10 @@ ANALYZE;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO sandbox_ro;
 
+CREATE TABLE seed_complete (
+    completed_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO seed_complete DEFAULT VALUES;
+REVOKE ALL ON seed_complete FROM PUBLIC, sandbox_ro, sandbox_ddl;
+
 RESET ROLE;
