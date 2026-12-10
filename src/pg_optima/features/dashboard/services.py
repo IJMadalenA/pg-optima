@@ -72,7 +72,7 @@ def dashboard_summary(days: int = 14) -> dict[str, Any]:
         )
         .order_by("day")
     )
-    status_counts = dict(runs.values_list("status").annotate(count=Count("status", distinct=True)))
+    status_counts = dict(runs.values_list("status").annotate(count=Count("id")))
     route_counts = dict(runs.exclude(route="").values_list("route").annotate(count=Count("id")))
 
     return {
