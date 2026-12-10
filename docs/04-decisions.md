@@ -18,5 +18,6 @@ persistente, tal como exige la spec. `FAILED` se mantiene para el resto de fallo
 
 ## ADR-004: Assets locales de documentación
 
-Los assets de docs se sirven con `serve` incondicional y devuelven 404 fuera de `DEBUG`.
-Evita exponer documentación en despliegues que no son de desarrollo.
+Los assets estáticos de docs se sirven con `serve` incondicional y devuelven 404 fuera de `DEBUG`.
+El HTML de `/api/v1/docs` y `/api/v1/openapi.json` sigue disponible; si se despliega fuera de
+local, hay que deshabilitar `docs_url` o servir los estáticos con un proxy.

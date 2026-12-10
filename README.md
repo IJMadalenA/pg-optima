@@ -10,9 +10,12 @@ reducción de coste medida con `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
 cp .env.example .env
 uv sync
 uv run prek install
-docker compose up -d
+docker compose up -d --wait
 uv run pytest
 ```
+
+Tras cambiar `sandbox/init/`, recrea el volumen para reaplicar roles y seed:
+`docker compose down -v && docker compose up -d --wait`.
 
 Especificación y arquitectura en `docs/`. Plan de fases en `docs/03-implementation-plan.md`.
 

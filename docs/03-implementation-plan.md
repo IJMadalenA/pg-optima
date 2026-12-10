@@ -39,7 +39,7 @@ uv run ty check
    - `validate_input_sql(sql: str) -> GuardResult`: verifica sentencia única `SELECT`/`WITH`, rechaza DDL/DML/funciones prohibidas y devuelve lista deduplicada de tablas referenciadas y booleano `has_top_level_order_by` y `has_limit_without_order`.
    - `validate_proposed_indexes(indexes: list[str], allowed_tables: set[str], route: RouteDecision) -> GuardResult`: valida sintaxis `CREATE [UNIQUE] INDEX`, sin `CONCURRENTLY`, sobre tablas permitidas y máximo 2 índices.
 3. Implementar `plan_analyzer.py`:
-   - Recorrer recursivamente el JSON de `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` para extraer `PlanMetrics` (tiempo, buffers hit/read/temp, nodos `Seq Scan` con filas > 10000, `Sort` con spill a disco, `Nested Loop` costosos).
+   - Recorrer recursivamente el JSON de `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` para extraer `PlanMetrics` (tiempo, buffers hit/read/temp, nodos `Seq Scan` con `actual_rows > 10000`, `Sort` con spill a disco, `Nested Loop` costosos).
    - Función `is_trivial_plan(metrics: PlanMetrics) -> bool`.
 4. Implementar `evaluator_rules.py`:
    - Cálculo de mediana sobre N ejecuciones de `PlanMetrics`.
@@ -61,6 +61,8 @@ uv run ty check
 ## Fase 2: Sandbox Executor y Oráculo de Equivalencia (`src/pg_optima/infra/postgres/`)
 **Objetivo:** Conectar con `sandbox_db` ejecutando mediciones reproducibles, introspección de catálogo y verificación de equivalencia con garantías absolutas de `ROLLBACK`.
 
+**Prerrequisito:** el healthcheck de `sandbox_db` debe usar un marker `seed_complete` creado al final del seed y `pg_isready -h 127.0.0.1`; contar `orders` puede marcar healthy durante el servidor temporal de init.
+
 ### Tareas
 1. Implementar `infra/protocols.py` definiendo `SandboxExecutor`, `LLMProvider`, `AuditRepository`.
 2. Implementar `infra/postgres/queries.py` con consultas parametrizadas al catálogo PostgreSQL (`pg_class`, `pg_attribute`, `pg_indexes`, `pg_stats`).
@@ -69,7 +71,7 @@ uv run ty check
    - `measure_explain(sql: str, proposed_indexes: list[str] = ()) -> PlanMetrics`: ejecuta 1 warmup + 3 mediciones con `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
    - `check_equivalence(original_sql: str, candidate_sql: str, proposed_indexes: list[str], preserve_order: bool) -> EquivalenceResult`:
      - Ejecuta comprobación bidireccional `EXCEPT ALL`.
-     - Si `preserve_order=True`, añade verificación posicional ordenada mediante `ROW_NUMBER()` sobre CTEs, aplicando `max_equivalence_rows=100000`.
+     - Si `preserve_order=True`, añade verificación posicional ordenada mediante `ROW_NUMBER()` sobre CTEs, aplicando `max_equivalence_rows` (default `100000`, configurable).
    - Garantizar `ROLLBACK` obligatorio en bloque `finally` en toda transacción con `sandbox_ddl`.
    - Capturar y traducir excepciones `psycopg` (`QueryCanceled` -> `TIMEOUT`, `SyntaxError`/`UndefinedColumn` -> `RUNTIME_ERROR`, `DatatypeMismatch` -> `SCHEMA_MISMATCH`).
 4. Escribir tests de integración reales contra `sandbox_db` en `tests/integration/test_sandbox_executor.py` y `test_equivalence_oracle.py`:
