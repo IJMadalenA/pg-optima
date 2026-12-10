@@ -448,3 +448,11 @@ def test_prohibited_functions_are_case_insensitive(sql: str) -> None:
 
     assert result.ok is False
     assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+def test_nul_byte_rejected() -> None:
+    result = validate_input_sql("SELECT 1\x00")
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.SYNTAX_ERROR
+    assert "NUL" in result.detail

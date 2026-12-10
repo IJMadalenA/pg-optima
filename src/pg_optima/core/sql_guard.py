@@ -43,6 +43,8 @@ def _parse_statements(sql: str) -> list[exp.Expr]:
 
 
 def validate_input_sql(sql: str) -> GuardResult:
+    if "\x00" in sql:
+        return _syntax_error("NUL byte is not allowed in SQL")
     keyword_match = _LEADING_KEYWORD.match(sql)
     if keyword_match and keyword_match.group(1).upper() not in _ALLOWED_ROOT_KEYWORDS:
         return _policy_violation("only SELECT statements are allowed")

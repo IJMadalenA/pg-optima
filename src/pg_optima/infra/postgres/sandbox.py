@@ -131,6 +131,14 @@ class PostgresSandboxExecutor:
         self._ro_pool.close()
         self._ddl_pool.close()
 
+    def ping(self, timeout_s: float = 1.0) -> bool:
+        try:
+            with self._ro_pool.connection(timeout=timeout_s) as connection:
+                row = connection.execute("SELECT 1").fetchone()
+        except Exception:
+            return False
+        return row is not None
+
     def __enter__(self) -> "PostgresSandboxExecutor":
         return self
 
