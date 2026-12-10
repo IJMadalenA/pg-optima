@@ -1,6 +1,7 @@
 """Unit tests for psycopg error translation in the Postgres sandbox (plan decision D)."""
 
 import psycopg
+
 from pg_optima.infra.postgres.sandbox import translate_psycopg_error
 from pg_optima.infra.protocols import (
     FailureCode,

@@ -74,7 +74,7 @@ def make_fake(**overrides: object) -> FakeLLMProvider:
         "usage": make_usage(),
     }
     data.update(overrides)
-    return FakeLLMProvider(**data)  # type: ignore[arg-type]
+    return FakeLLMProvider(**data)  # ty: ignore[invalid-argument-type]
 
 
 def test_calls_record_method_and_synthesize_feedback() -> None:

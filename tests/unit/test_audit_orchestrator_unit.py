@@ -5,6 +5,7 @@ The executor and repository are local fakes: no Django, no Docker, no network.
 
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from pg_optima.config.env import Settings
@@ -22,7 +23,7 @@ from pg_optima.core.contracts import (
 )
 from pg_optima.features.audit_sql.service import AuditOrchestrator
 from pg_optima.infra.llm.fake import FakeLLMProvider
-from pg_optima.infra.protocols import LLMUsage
+from pg_optima.infra.protocols import LLMProvider, LLMUsage
 
 ORIGINAL_SQL = "SELECT id FROM orders WHERE id = 1"
 
@@ -121,7 +122,10 @@ class NoUsageProvider:
         raise AssertionError("synthesize must not run when last_usage is None")
 
 
-def make_route(route: RouteDecision = RouteDecision.REWRITE_ONLY) -> RouterClassification:
+RouteLiteral = Literal[RouteDecision.REWRITE_ONLY, RouteDecision.INDEX_ADVISORY]
+
+
+def make_route(route: RouteLiteral = RouteDecision.REWRITE_ONLY) -> RouterClassification:
     return RouterClassification(
         route=route,
         rationale="rewrite the query with a sargable predicate",
@@ -186,11 +190,11 @@ def make_settings(**overrides: object) -> Settings:
         "run_timeout_s": 60,
     }
     data.update(overrides)
-    return Settings(**data)  # type: ignore[arg-type]
+    return Settings.model_validate(data)
 
 
 def make_orchestrator(
-    provider: object,
+    provider: LLMProvider,
     executor: FakeExecutor,
     repository: FakeRepository,
     settings: Settings | None = None,

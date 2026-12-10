@@ -94,7 +94,7 @@ def test_llm_usage_is_frozen() -> None:
     usage = make_usage()
 
     with pytest.raises(dataclasses.FrozenInstanceError):
-        usage.prompt_tokens = 11  # type: ignore[misc]
+        usage.prompt_tokens = 11  # ty: ignore[invalid-assignment]
 
 
 @pytest.mark.parametrize(

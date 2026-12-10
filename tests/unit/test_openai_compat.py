@@ -36,7 +36,7 @@ def make_settings(**overrides: object) -> Settings:
         "llm_timeout_s": 5.0,
     }
     data.update(overrides)
-    return Settings(**data)  # type: ignore[arg-type]
+    return Settings.model_validate(data)
 
 
 def make_provider(

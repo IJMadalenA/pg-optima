@@ -1,6 +1,8 @@
 """Integration tests for the Django-backed audit repository and migrations."""
 
+from collections.abc import Mapping
 from decimal import Decimal
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
@@ -66,7 +68,7 @@ def test_save_run_upserts_by_id() -> None:
     repository.save_run(_run_mapping(run_id))
     repository.save_run(_run_mapping(run_id, status="partial_improvement", total_prompt_tokens=200))
 
-    assert AuditRun.objects.filter(pk=run_id).count() == 1
+    assert cast(Any, AuditRun).objects.filter(pk=run_id).count() == 1
 
     persisted = repository.get_run(run_id)
     assert persisted is not None
@@ -74,7 +76,8 @@ def test_save_run_upserts_by_id() -> None:
     assert persisted["original_sql"] == ORIGINAL_SQL
     assert persisted["route"] == "rewrite_only"
     assert persisted["status"] == "partial_improvement"
-    assert persisted["baseline_metrics"]["total_buffer_blocks"] == 1871
+    baseline_metrics = cast(Mapping[str, object], persisted["baseline_metrics"])
+    assert baseline_metrics["total_buffer_blocks"] == 1871
     assert persisted["best_candidate_sql"] == ORIGINAL_SQL
     assert persisted["best_proposed_indexes"] == []
     assert persisted["buffer_reduction_pct"] == 50.0
@@ -98,11 +101,11 @@ def test_save_iteration_upserts_and_get_run_orders_iterations() -> None:
         _iteration_mapping(1, equivalence_passed=False, feedback_detail="updated feedback"),
     )
 
-    assert AuditIteration.objects.filter(run_id=run_id).count() == 2
+    assert cast(Any, AuditIteration).objects.filter(run_id=run_id).count() == 2
 
     persisted = repository.get_run(run_id)
     assert persisted is not None
-    iterations = persisted["iterations"]
+    iterations = cast(list[Mapping[str, object]], persisted["iterations"])
     assert [item["iteration_number"] for item in iterations] == [1, 2]
 
     first = iterations[0]
@@ -112,7 +115,8 @@ def test_save_iteration_upserts_and_get_run_orders_iterations() -> None:
     assert first["performance_passed"] is False
     assert first["failure_code"] == "insufficient_gain"
     assert first["feedback_detail"] == "updated feedback"
-    assert first["candidate_metrics"]["total_buffer_blocks"] == 1000
+    candidate_metrics = cast(Mapping[str, object], first["candidate_metrics"])
+    assert candidate_metrics["total_buffer_blocks"] == 1000
     assert first["prompt_tokens"] == 60
     assert first["completion_tokens"] == 0
     assert first["latency_ms"] == 101
@@ -124,8 +128,8 @@ def test_save_iteration_upserts_and_get_run_orders_iterations() -> None:
 
 def test_migrations_create_audit_tables_without_pending_changes() -> None:
     tables = connection.introspection.table_names()
-    assert AuditRun._meta.db_table in tables
-    assert AuditIteration._meta.db_table in tables
+    assert cast(Any, AuditRun)._meta.db_table in tables
+    assert cast(Any, AuditIteration)._meta.db_table in tables
 
     try:
         call_command("makemigrations", "--check", "--dry-run", verbosity=0)

@@ -6,8 +6,9 @@ the real Django test database, and the deterministic FakeLLMProvider (no network
 
 import json
 import logging
+from collections.abc import Mapping
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal, cast
 
 import psycopg
 import pytest
@@ -84,7 +85,10 @@ def ro_conn(app_settings: Settings):
         conn.close()
 
 
-def _router(route: RouteDecision = RouteDecision.REWRITE_ONLY) -> RouterClassification:
+RouteLiteral = Literal[RouteDecision.REWRITE_ONLY, RouteDecision.INDEX_ADVISORY]
+
+
+def _router(route: RouteLiteral = RouteDecision.REWRITE_ONLY) -> RouterClassification:
     return RouterClassification(
         route=route,
         rationale="Fake route selected deterministically for the integration test.",
@@ -285,8 +289,9 @@ def test_rewrite_accepted_iteration_one(
     assert persisted["status"] == AuditStatus.ACCEPTED.value
     assert persisted["original_sql"] == REWRITE_BASELINE_SQL
     assert persisted["best_candidate_sql"] == REWRITE_CANDIDATE_SQL
-    assert len(persisted["iterations"]) == 1
-    assert persisted["iterations"][0]["iteration_number"] == 1
+    iterations = cast(list[Mapping[str, object]], persisted["iterations"])
+    assert len(iterations) == 1
+    assert iterations[0]["iteration_number"] == 1
 
 
 def test_semantic_failure_then_correction(
@@ -332,8 +337,9 @@ def test_semantic_failure_then_correction(
     persisted = repository.get_run(result.run_id)
     assert persisted is not None
     assert persisted["status"] == AuditStatus.ACCEPTED.value
-    assert [item["iteration_number"] for item in persisted["iterations"]] == [1, 2]
-    assert persisted["iterations"][0]["failure_code"] == FailureCode.SEMANTIC_MISMATCH.value
+    iterations = cast(list[Mapping[str, object]], persisted["iterations"])
+    assert [item["iteration_number"] for item in iterations] == [1, 2]
+    assert iterations[0]["failure_code"] == FailureCode.SEMANTIC_MISMATCH.value
 
 
 def test_index_advisory_real_index_and_rollback(
@@ -557,7 +563,8 @@ def test_persistent_candidate_timeout_is_unrecoverable(
     persisted = repository.get_run(result.run_id)
     assert persisted is not None
     assert persisted["status"] == AuditStatus.UNRECOVERABLE_ERROR.value
-    assert [item["failure_code"] for item in persisted["iterations"]] == [
+    iterations = cast(list[Mapping[str, object]], persisted["iterations"])
+    assert [item["failure_code"] for item in iterations] == [
         FailureCode.TIMEOUT.value,
         FailureCode.TIMEOUT.value,
     ]
@@ -597,7 +604,8 @@ def test_index_advisory_disabled_blocks_indexes(
     assert persisted is not None
     assert persisted["status"] != AuditStatus.ACCEPTED.value
     assert persisted["best_proposed_indexes"] == []
-    assert persisted["iterations"][0]["failure_code"] == FailureCode.POLICY_VIOLATION.value
+    iterations = cast(list[Mapping[str, object]], persisted["iterations"])
+    assert iterations[0]["failure_code"] == FailureCode.POLICY_VIOLATION.value
 
     row = ro_conn.execute("SELECT to_regclass('public.idx_p3_orders_customer_status')").fetchone()
     assert row is not None
