@@ -3,6 +3,7 @@
 import re
 
 import pytest
+
 from pg_optima.core.contracts import (
     DiagnosticReport,
     EvaluationFeedback,

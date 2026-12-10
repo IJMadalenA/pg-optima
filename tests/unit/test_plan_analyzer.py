@@ -3,6 +3,7 @@
 import json
 
 import pytest
+
 from pg_optima.core.contracts import PlanMetrics
 from pg_optima.core.plan_analyzer import analyze_plan, is_trivial_plan
 

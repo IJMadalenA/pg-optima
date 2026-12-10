@@ -33,7 +33,7 @@ def make_plan_metrics(**overrides: object) -> PlanMetrics:
         "has_large_seq_scan": False,
     }
     data.update(overrides)
-    return PlanMetrics(**data)  # type: ignore[arg-type]
+    return PlanMetrics.model_validate(data)
 
 
 def make_table_info(**overrides: object) -> TableSchemaInfo:
@@ -46,7 +46,7 @@ def make_table_info(**overrides: object) -> TableSchemaInfo:
         "key_stats": ["status: n_distinct=5"],
     }
     data.update(overrides)
-    return TableSchemaInfo(**data)  # type: ignore[arg-type]
+    return TableSchemaInfo.model_validate(data)
 
 
 MODEL_FACTORIES: list[Callable[[], BaseModel]] = [
@@ -54,9 +54,7 @@ MODEL_FACTORIES: list[Callable[[], BaseModel]] = [
     make_plan_metrics,
     make_table_info,
     lambda: SchemaSnapshot(tables=[make_table_info()]),
-    lambda: RouterClassification(
-        route=RouteDecision.REWRITE_ONLY, rationale="rewrite the query"
-    ),
+    lambda: RouterClassification(route=RouteDecision.REWRITE_ONLY, rationale="rewrite the query"),
     lambda: DiagnosticReport(
         bottlenecks=["Seq Scan"],
         root_cause="missing selective predicate",
@@ -178,7 +176,9 @@ def test_table_schema_info_and_snapshot_valid() -> None:
 
 @pytest.mark.parametrize("route", ["rewrite_only", "index_advisory"])
 def test_router_classification_accepts_operational_routes(route: str) -> None:
-    classification = RouterClassification(route=route, rationale="valid rationale")
+    classification = RouterClassification.model_validate(
+        {"route": route, "rationale": "valid rationale"}
+    )
 
     assert classification.route == RouteDecision(route)
 
@@ -186,7 +186,7 @@ def test_router_classification_accepts_operational_routes(route: str) -> None:
 @pytest.mark.parametrize("route", ["rejected_unsafe", "trivial_pass"])
 def test_router_classification_rejects_terminal_routes(route: str) -> None:
     with pytest.raises(ValidationError):
-        RouterClassification(route=route, rationale="valid rationale")
+        RouterClassification.model_validate({"route": route, "rationale": "valid rationale"})
 
 
 @pytest.mark.parametrize("rationale_length", [9, 501])
@@ -194,9 +194,7 @@ def test_router_classification_rejects_invalid_rationale_length(
     rationale_length: int,
 ) -> None:
     with pytest.raises(ValidationError):
-        RouterClassification(
-            route=RouteDecision.REWRITE_ONLY, rationale="x" * rationale_length
-        )
+        RouterClassification(route=RouteDecision.REWRITE_ONLY, rationale="x" * rationale_length)
 
 
 @pytest.mark.parametrize("rationale_length", [10, 500])
@@ -341,47 +339,46 @@ def test_failure_code_includes_insufficient_gain() -> None:
     assert FailureCode.INSUFFICIENT_GAIN.value == "insufficient_gain"
 
 
-@pytest.mark.parametrize(("instance", "field"), [
-    (GuardResult(ok=True), "ok"),
-    (make_plan_metrics(), "execution_time_ms"),
-    (make_table_info(), "table_name"),
-    (SchemaSnapshot(tables=[]), "tables"),
-    (
-        RouterClassification(
-            route=RouteDecision.REWRITE_ONLY, rationale="rewrite the query"
+@pytest.mark.parametrize(
+    ("instance", "field"),
+    [
+        (GuardResult(ok=True), "ok"),
+        (make_plan_metrics(), "execution_time_ms"),
+        (make_table_info(), "table_name"),
+        (SchemaSnapshot(tables=[]), "tables"),
+        (
+            RouterClassification(route=RouteDecision.REWRITE_ONLY, rationale="rewrite the query"),
+            "rationale",
         ),
-        "rationale",
-    ),
-    (
-        DiagnosticReport(
-            bottlenecks=["Seq Scan"],
-            root_cause="missing selective predicate",
-            recommended_strategy="add a sargable predicate",
+        (
+            DiagnosticReport(
+                bottlenecks=["Seq Scan"],
+                root_cause="missing selective predicate",
+                recommended_strategy="add a sargable predicate",
+            ),
+            "root_cause",
         ),
-        "root_cause",
-    ),
-    (
-        OptimizationCandidate(
-            candidate_sql="SELECT 1 FROM orders",
-            proposed_indexes=[],
-            explanation="remove the non-sargable filter",
+        (
+            OptimizationCandidate(
+                candidate_sql="SELECT 1 FROM orders",
+                proposed_indexes=[],
+                explanation="remove the non-sargable filter",
+            ),
+            "candidate_sql",
         ),
-        "candidate_sql",
-    ),
-    (EquivalenceResult(is_equivalent=True), "is_equivalent"),
-    (EvaluationFeedback(passed=True, detail="candidate accepted"), "passed"),
-])
+        (EquivalenceResult(is_equivalent=True), "is_equivalent"),
+        (EvaluationFeedback(passed=True, detail="candidate accepted"), "passed"),
+    ],
+)
 def test_models_are_frozen(instance: BaseModel, field: str) -> None:
     with pytest.raises(ValidationError):
         setattr(instance, field, None)
 
 
 @pytest.mark.parametrize(("model_cls", "payload"), MODEL_PAYLOADS)
-def test_models_forbid_extra_fields(
-    model_cls: type[BaseModel], payload: dict[str, object]
-) -> None:
+def test_models_forbid_extra_fields(model_cls: type[BaseModel], payload: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
-        model_cls(**payload, unexpected_field="x")
+        model_cls.model_validate({**payload, "unexpected_field": "x"})
 
 
 @pytest.mark.parametrize("factory", MODEL_FACTORIES)

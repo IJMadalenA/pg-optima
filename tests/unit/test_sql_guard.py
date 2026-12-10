@@ -1,6 +1,7 @@
 """Unit tests for `pg_optima.core.sql_guard` (phase 1, Task 2)."""
 
 import pytest
+
 from pg_optima.core.contracts import FailureCode, RouteDecision
 from pg_optima.core.sql_guard import validate_input_sql, validate_proposed_indexes
 
