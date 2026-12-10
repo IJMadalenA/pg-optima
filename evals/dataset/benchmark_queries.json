@@ -184,7 +184,7 @@
     {
       "id": "rewrite-redundant-join",
       "category": "rewrite_only",
-      "sql": "SELECT oi.id, oi.quantity FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.quantity = 3",
+      "sql": "SELECT oi.id, oi.quantity FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.quantity = 3 AND oi.unit_price > 480",
       "expected_status": "accepted",
       "expected_route": "rewrite_only",
       "fake": {
@@ -194,7 +194,7 @@
           "root_cause": "The plan scans more rows or blocks than the query needs.",
           "recommended_strategy": "Rewrite the query or add the measured temporary index."
         },
-        "candidate_sql": "SELECT id, quantity FROM order_items WHERE quantity = 3",
+        "candidate_sql": "SELECT id, quantity FROM order_items WHERE quantity = 3 AND unit_price > 480",
         "proposed_indexes": [],
         "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
       }
@@ -231,7 +231,7 @@
           "recommended_strategy": "Rewrite the query or add the measured temporary index."
         },
         "candidate_sql": "SELECT customer_id, SUM(total_amount) AS total_amount FROM orders WHERE status = 'paid' GROUP BY customer_id",
-        "proposed_indexes": ["CREATE INDEX idx_bench_orders_paid_customer ON orders (customer_id) WHERE status = 'paid'"],
+        "proposed_indexes": ["CREATE INDEX idx_bench_orders_paid_customer ON orders (customer_id) INCLUDE (total_amount) WHERE status = 'paid'"],
         "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
       }
     },
