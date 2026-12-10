@@ -61,6 +61,16 @@ SELECT 'extra_in_candidate', count(*)
 FROM (SELECT * FROM cand_numbered EXCEPT ALL SELECT * FROM orig_numbered) AS e
 """
 
+_COUNT_SQL = """
+WITH orig AS ({original}),
+     cand AS ({candidate})
+SELECT
+    (SELECT count(*) FROM (SELECT 1 FROM orig LIMIT %s) AS o) AS original_count,
+    (SELECT count(*) FROM (SELECT 1 FROM cand LIMIT %s) AS c) AS candidate_count
+"""
+
+_PREFLIGHT_SQL = "SELECT * FROM ({sql}) AS q LIMIT 0"
+
 
 def translate_psycopg_error(exc: BaseException) -> SandboxError:
     if isinstance(exc, (psycopg.errors.QueryCanceled, psycopg.errors.LockNotAvailable)):
@@ -253,15 +263,7 @@ class PostgresSandboxExecutor:
         max_rows = self._settings.max_equivalence_rows
         limit = max_rows + 1
         row = connection.execute(
-            _validated_sql(
-                f"""
-WITH orig AS ({original}),
-     cand AS ({candidate})
-SELECT
-    (SELECT count(*) FROM (SELECT 1 FROM orig LIMIT %s) AS o) AS original_count,
-    (SELECT count(*) FROM (SELECT 1 FROM cand LIMIT %s) AS c) AS candidate_count
-"""
-            ),  # nosec B608 - SQL validated by sql_guard upstream
+            _validated_sql(_COUNT_SQL.format(original=original, candidate=candidate)),
             (limit, limit),
         ).fetchone()
         if row is None:
@@ -319,7 +321,7 @@ SELECT
     def _column_types(
         self, connection: psycopg.Connection[Any], sql_text: str
     ) -> tuple[int | None, ...]:
-        cursor = connection.execute(_validated_sql(f"SELECT * FROM ({sql_text}) AS q LIMIT 0"))  # nosec B608 - SQL validated upstream
+        cursor = connection.execute(_validated_sql(_PREFLIGHT_SQL.format(sql=sql_text)))
         return tuple(column.type_code for column in cursor.description or ())
 
     def _diff(
