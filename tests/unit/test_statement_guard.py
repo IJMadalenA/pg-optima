@@ -58,3 +58,13 @@ def test_message_has_no_dsn() -> None:
     message = str(excinfo.value)
     assert "postgresql://" not in message
     assert "password" not in message
+
+
+@pytest.mark.parametrize("sql_text", ["SELECT 'unclosed", "SELECT 1 /* unclosed"])
+def test_tokenizer_errors_are_translated(sql_text: str) -> None:
+    with pytest.raises(SandboxRuntimeError) as excinfo:
+        parse_single_statement(sql_text, context="measure")
+
+    message = str(excinfo.value)
+    assert "postgresql://" not in message
+    assert "password" not in message
