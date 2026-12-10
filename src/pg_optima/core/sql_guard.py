@@ -5,7 +5,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 from sqlglot.optimizer.scope import traverse_scope
 
-from pg_optima.core.contracts import FailureCode, GuardResult, RouteDecision
+from pg_optima.core.contracts import FailureCode, GuardResult, RouteDecision, TableRef
 
 _PROHIBITED_FUNCTIONS = frozenset(
     {
@@ -33,6 +33,27 @@ _PROHIBITED_FUNCTIONS = frozenset(
         "dblink_exec",
         "lo_import",
         "lo_export",
+        "query_to_xml",
+        "query_to_xml_and_xmlschema",
+        "query_to_xmlschema",
+        "table_to_xml",
+        "table_to_xml_and_xmlschema",
+        "table_to_xmlschema",
+        "cursor_to_xml",
+        "cursor_to_xmlschema",
+        "schema_to_xml",
+        "schema_to_xml_and_xmlschema",
+        "schema_to_xmlschema",
+        "database_to_xml",
+        "database_to_xml_and_xmlschema",
+        "database_to_xmlschema",
+        "ts_stat",
+        "pg_advisory_lock_shared",
+        "pg_advisory_unlock_shared",
+        "pg_advisory_unlock_all",
+        "pg_advisory_xact_lock_shared",
+        "pg_try_advisory_lock_shared",
+        "pg_try_advisory_xact_lock_shared",
     }
 )
 _ALLOWED_ROOT_KEYWORDS = frozenset({"SELECT", "WITH"})
@@ -63,6 +84,18 @@ def _parse_statements(sql: str) -> list[exp.Expr]:
         for statement in parsed
         if statement is not None and not isinstance(statement, exp.Semicolon)
     ]
+
+
+def _normalize_identifier(identifier: exp.Identifier | None) -> str:
+    if identifier is None or not identifier.name:
+        return ""
+    return identifier.name if identifier.quoted else identifier.name.lower()
+
+
+def _table_ref(table: exp.Table) -> TableRef:
+    schema = _normalize_identifier(table.args.get("db")) or "public"
+    name = _normalize_identifier(table.args.get("this")) or table.name
+    return TableRef(schema=schema, name=name)
 
 
 def validate_input_sql(sql: str) -> GuardResult:
@@ -102,17 +135,19 @@ def validate_input_sql(sql: str) -> GuardResult:
             return _policy_violation("data-modifying statements are not allowed")
 
     try:
-        tables = sorted(
-            {
-                table.name
-                for scope in traverse_scope(root)
-                for table in scope.tables
+        refs_by_key: dict[tuple[str, str], TableRef] = {}
+        for scope in traverse_scope(root):
+            for table in scope.tables:
                 # CTE and derived-table references are Table nodes whose source is a Scope.
-                if table.name and scope.sources.get(table.alias_or_name) is table
-            }
-        )
+                if not table.name or scope.sources.get(table.alias_or_name) is not table:
+                    continue
+                ref = _table_ref(table)
+                refs_by_key[(ref.schema, ref.name)] = ref
     except SqlglotError:
         return _syntax_error("unable to resolve table scopes")
+
+    table_refs = [refs_by_key[key] for key in sorted(refs_by_key)]
+    tables = sorted({ref.name for ref in table_refs})
 
     has_top_level_order_by = bool(root.args.get("order"))
     has_limit_without_order = bool(root.args.get("limit")) and not has_top_level_order_by
@@ -120,6 +155,7 @@ def validate_input_sql(sql: str) -> GuardResult:
     return GuardResult(
         ok=True,
         tables=tables,
+        table_refs=table_refs,
         has_top_level_order_by=has_top_level_order_by,
         has_limit_without_order=has_limit_without_order,
     )
@@ -129,6 +165,7 @@ def validate_proposed_indexes(
     indexes: list[str],
     allowed_tables: set[str],
     route: RouteDecision,
+    allowed_refs: set[tuple[str, str]] | None = None,
 ) -> GuardResult:
     if not indexes:
         return GuardResult(ok=True)
@@ -162,8 +199,14 @@ def validate_proposed_indexes(
         if len(tables) != 1:
             return _policy_violation("an index must target exactly one table")
 
-        if tables[0].name not in allowed_tables:
-            return _policy_violation(f"table not allowed: {tables[0].name}")
+        ref = _table_ref(tables[0])
+        if ref.schema in {"pg_catalog", "information_schema"}:
+            return _policy_violation(f"table not allowed: {ref.schema}.{ref.name}")
+        if allowed_refs is not None:
+            if (ref.schema, ref.name) not in allowed_refs:
+                return _policy_violation(f"table not allowed: {ref.schema}.{ref.name}")
+        elif ref.schema != "public" or ref.name not in allowed_tables:
+            return _policy_violation(f"table not allowed: {ref.schema}.{ref.name}")
 
         if any(isinstance(node, exp.Func) for node in statement.walk()):
             return _policy_violation("index expressions are not allowed")
