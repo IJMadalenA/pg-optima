@@ -102,6 +102,17 @@ buffers y el resto de campos deterministas no cambiaron.
 - **Alcance de la suite:** 18 casos SQL; el proveedor fake mide el motor y la calibración del
   corpus, **no** la calidad de un LLM real. Los tiempos varían según el hardware.
 
+### Alcance local aceptado
+
+| Riesgo | Aceptación |
+| :--- | :--- |
+| C1: sin autenticación ni rate limit | Solo local/loopback |
+| C2: loopback sin TLS | Solo local/loopback |
+| C3: `feedback_detail` crudo al LLM | Solo local/loopback |
+| C8: sin hardening de errores de producción | Solo local/loopback |
+
+No expongas la API ni uses datos reales sin añadir autenticación, TLS y errores sanitizados.
+
 ## Verificación
 
 ```bash

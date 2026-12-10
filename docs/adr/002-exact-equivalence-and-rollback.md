@@ -28,6 +28,13 @@ transacción con `BEGIN`, `CREATE INDEX`, `ANALYZE` de las tablas afectadas, equ
 Nunca se ejecuta `COMMIT`. `CONCURRENTLY` está prohibido porque no puede ejecutarse dentro de
 una transacción. El test de integración comprueba que `pg_indexes` no cambia tras la evaluación.
 
+## Alcance local aceptado
+
+Los riesgos C1 (sin autenticación ni rate limit), C2 (loopback sin TLS), C3 (`feedback_detail`
+crudo hacia el LLM) y C8 (sin hardening de errores para producción) se aceptan únicamente para
+ejecución local/loopback. No expongas la API ni uses datos reales sin añadir autenticación, TLS
+y errores sanitizados.
+
 ## Consecuencias
 
 - Ninguna optimización se acepta sin prueba exacta de resultados y orden.

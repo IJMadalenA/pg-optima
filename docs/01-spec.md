@@ -40,7 +40,7 @@ Evita gastar tokens en consultas inválidas, peligrosas o ya óptimas.
    - Rechaza inmediatamente (`REJECTED_UNSAFE`) si:
      - Hay más de una sentencia SQL.
      - La sentencia raíz no es un `SELECT` válido (o `WITH` cuyo cuerpo sea `SELECT`).
-     - Contiene llamadas a funciones prohibidas (`pg_sleep`, `pg_read_file`, `pg_terminate_backend`, `dblink`, `lo_import`, `lo_export`, `COPY`).
+     - Contiene llamadas a funciones prohibidas (`pg_sleep` y variantes, `pg_read_file`, `pg_read_binary_file`, `pg_ls_dir`, `pg_stat_file`, `pg_terminate_backend`, `pg_cancel_backend`, `pg_reload_conf`, `pg_rotate_logfile`, `dblink` y variantes, `lo_import`, `lo_export`, helpers XML `query_to_xml`/`table_to_xml`/`schema_to_xml`/`database_to_xml`/`cursor_to_xml` y sus variantes, `ts_stat`, bloqueos advisory y helpers que ejecutan SQL en string como `setval`, `nextval`, `set_config`, `COPY`).
      - Hay error de sintaxis SQL.
    - Ejecuta la medición base en `sandbox_db` (`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`).
    - Cortocircuita como `TRIVIAL_PASS` (cero llamadas a LLM) si el plan base cumple simultáneamente:
@@ -102,7 +102,7 @@ Cada iteración ejecuta cuatro compuertas en orden estricto (fallo rápido):
      ```
      La equivalencia solo pasa si `missing_in_cand = 0` y `extra_in_cand = 0`. Si los esquemas de columnas no coinciden en número o tipos compatibles, PostgreSQL devuelve error de tipo que se captura como `SCHEMA_MISMATCH`.
    - **Caso B (consulta con `ORDER BY` de nivel superior):**
-     Además de validar equivalencia de multiconjunto, verifica equivalencia posicional estricta comparando hashes SHA-256 incrementales fila a fila (o `ROW_NUMBER()` sobre ambas CTEs) hasta un límite de seguridad de filas (`max_equivalence_rows = 100000`). Si existe `LIMIT` sin `ORDER BY` determinista en la consulta original, se marca advertencia explícita (`NON_DETERMINISTIC_ORDER`), pero la equivalencia sigue siendo exacta: se exigen `missing_in_cand = 0` y `extra_in_cand = 0`, nunca se acepta por recuento de filas.
+     Además de validar equivalencia de multiconjunto, verifica equivalencia posicional estricta comparando hashes SHA-256 incrementales fila a fila (o `ROW_NUMBER()` sobre ambas CTEs) hasta un límite de seguridad de filas (`max_equivalence_rows = 100000`). Si existe `LIMIT` sin `ORDER BY` determinista en la consulta original, se marca advertencia explícita (`NON_DETERMINISTIC_ORDER`), pero la equivalencia sigue siendo exacta: se exigen `missing_in_cand = 0` y `extra_in_cand = 0`, nunca se acepta por recuento de filas. En la ruta `INDEX_ADVISORY`, tras crear los índices y ejecutar `ANALYZE`, la conexión cambia a `SET LOCAL ROLE sandbox_ro` antes de medir y comparar.
 
 4. **Compuerta 4 — Verificación de mejora de rendimiento:**
    - Ejecuta 1 corrida de calentamiento (*warm-up*, descartada) y 3 corridas medidas de `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` tanto para la línea base (al inicio) como para la candidata.
@@ -134,7 +134,7 @@ Cada iteración ejecuta cuatro compuertas en orden estricto (fallo rápido):
 | :--- | :--- |
 | **Presupuesto por ejecución** | Límite configurable de tokens (`max_tokens_per_run`, default `16000`) y coste máximo USD (`max_cost_usd`, default `0.15`). Verificación antes de cada llamada al LLM. |
 | **Timeouts** | Timeout HTTP por llamada LLM (`30s`), timeout por sentencia en `sandbox_db` (`5s` lectura / `10s` índice temporal), timeout global por ejecución (`90s`). |
-| **Seguridad en sandbox** | Contenedor PostgreSQL dedicado, sin acceso de red hacia `app_db`, usuario no superusuario (`sandbox_ro` y `sandbox_ddl`), `ROLLBACK` forzado en toda transacción de evaluación, prohibición estricta de `COMMIT`. |
+| **Seguridad en sandbox** | Contenedor PostgreSQL dedicado, sin acceso de red hacia `app_db`, usuario no superusuario (`sandbox_ro` y `sandbox_ddl`), `EXECUTE` revocado sobre helpers peligrosos de `pg_catalog` para `PUBLIC`, `sandbox_ro` y `sandbox_ddl`, `sandbox_ddl` miembro de `sandbox_ro` con `WITH INHERIT FALSE`, `ROLLBACK` forzado en toda transacción de evaluación, prohibición estricta de `COMMIT`. |
 | **Trazabilidad** | Logs estructurados en JSON con `run_id`, `iteration`, `stage`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms` y `status`. |
 | **Reproducibilidad** | Cero dependencia de APIs externas para pasar `pytest`. Todas las pruebas unitarias e integración usan `FakeLLMProvider` determinista y `sandbox_db` real en Docker. |
 | **Calidad de código** | `ruff check`, `ruff format --check` y `ty check` con cero errores y cero warnings ignorados sin justificación explícita. Cobertura mínima de tests: `>= 90%` en `core/` y `features/`. |
