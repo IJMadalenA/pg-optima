@@ -1,8 +1,10 @@
 """Unit tests for `pg_optima.core.budget` (phase 1, Task 5)."""
 
+import dataclasses
 from decimal import Decimal
 
 import pytest
+
 from pg_optima.core.budget import BudgetTracker
 
 
@@ -194,3 +196,35 @@ def test_construction_rejects_non_finite_values(
 
     with pytest.raises(ValueError):
         BudgetTracker(**data)  # type: ignore[arg-type]
+
+
+def test_defaults_are_zero() -> None:
+    tracker = BudgetTracker(max_tokens=10, max_cost_usd=Decimal("0.10"))
+
+    assert tracker.used_tokens == 0
+    assert tracker.used_cost_usd == Decimal("0")
+
+
+def test_zero_limits_are_valid() -> None:
+    tracker = BudgetTracker(max_tokens=0, max_cost_usd=Decimal("0"))
+
+    assert tracker.can_afford(0, Decimal("0")) is True
+    charged = tracker.charge(0, 0, Decimal("0"))
+    assert charged.used_tokens == 0
+    assert charged.used_cost_usd == Decimal("0")
+
+
+def test_tracker_is_frozen() -> None:
+    tracker = BudgetTracker(max_tokens=10, max_cost_usd=Decimal("0.10"))
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        tracker.used_tokens = 1  # ty: ignore[invalid-assignment]
+
+
+def test_charge_zero_values_allowed() -> None:
+    tracker = BudgetTracker(max_tokens=10, max_cost_usd=Decimal("0.10"))
+
+    charged = tracker.charge(0, 0, Decimal("0"))
+
+    assert charged.used_tokens == tracker.used_tokens
+    assert charged.used_cost_usd == tracker.used_cost_usd

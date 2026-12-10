@@ -226,3 +226,43 @@ def test_select_best_candidate_tie_keeps_first() -> None:
     selected = select_best_candidate(baseline, [first, second])
 
     assert selected is first
+
+
+def test_buffer_gain_just_below_20pct_is_rejected() -> None:
+    baseline = make_metrics(shared_hit_blocks=1000, execution_time_ms=100.0)
+    candidate = make_metrics(shared_hit_blocks=801, execution_time_ms=100.0)
+
+    feedback = evaluate_performance(baseline, candidate)
+
+    assert feedback.passed is False
+    assert feedback.failure_code is FailureCode.INSUFFICIENT_GAIN
+    assert feedback.buffer_reduction_pct == pytest.approx(19.9)
+
+
+def test_time_gain_just_below_25pct_is_rejected() -> None:
+    baseline = make_metrics(shared_hit_blocks=100, execution_time_ms=100.0)
+    candidate = make_metrics(shared_hit_blocks=100, execution_time_ms=75.1)
+
+    feedback = evaluate_performance(baseline, candidate)
+
+    assert feedback.passed is False
+    assert feedback.failure_code is FailureCode.INSUFFICIENT_GAIN
+    assert feedback.time_reduction_pct == pytest.approx(24.9)
+
+
+def test_select_best_candidate_discards_buffer_regression_despite_time_gain() -> None:
+    baseline = make_metrics(shared_hit_blocks=100, execution_time_ms=100.0)
+    candidate = make_metrics(shared_hit_blocks=106, execution_time_ms=50.0)
+
+    selected = select_best_candidate(baseline, [candidate])
+
+    assert selected is None
+
+
+def test_select_best_candidate_keeps_tiny_positive_gain() -> None:
+    baseline = make_metrics(shared_hit_blocks=10000, execution_time_ms=100.0)
+    candidate = make_metrics(shared_hit_blocks=9995, execution_time_ms=100.0)
+
+    selected = select_best_candidate(baseline, [candidate])
+
+    assert selected is candidate

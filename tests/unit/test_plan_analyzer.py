@@ -1,6 +1,7 @@
 """Unit tests for `pg_optima.core.plan_analyzer` (phase 1, Task 3)."""
 
 import json
+from typing import Any, cast
 
 import pytest
 
@@ -292,3 +293,62 @@ def test_empty_plan_list_raises() -> None:
 def test_invalid_json_string_raises() -> None:
     with pytest.raises(ValueError):
         analyze_plan("{no-json")
+
+
+def test_multi_entry_list_uses_first_entry() -> None:
+    entries = [
+        explain_entry(plan_node("Result"), execution_time=1.0),
+        explain_entry(plan_node("Result"), execution_time=99.0),
+    ]
+
+    metrics = analyze_plan(entries)
+
+    assert metrics.execution_time_ms == 1.0
+
+
+def test_rejects_non_mapping_plan() -> None:
+    with pytest.raises(ValueError):
+        analyze_plan(cast(Any, 42))
+    with pytest.raises(ValueError):
+        analyze_plan({"Plan": "x"})
+
+
+def test_ignores_non_list_plans() -> None:
+    plan = [{"Plan": {"Node Type": "Result", "Plans": "not-a-list"}}]
+
+    metrics = analyze_plan(plan)
+
+    assert metrics.bottleneck_nodes == []
+
+
+def test_sort_with_single_temp_block_is_bottleneck() -> None:
+    sort = plan_node(
+        "Sort",
+        **{
+            "Actual Rows": 10,
+            "Actual Loops": 1,
+            "Temp Read Blocks": 1,
+            "Temp Written Blocks": 0,
+        },
+    )
+
+    metrics = analyze_plan([explain_entry(sort, execution_time=1.0)])
+
+    assert metrics.bottleneck_nodes == ["Sort"]
+
+
+def test_large_non_nested_loop_node_is_not_labeled_nested_loop() -> None:
+    sort = plan_node(
+        "Sort",
+        **{
+            "Actual Rows": 20000,
+            "Actual Loops": 1,
+            "Temp Read Blocks": 0,
+            "Temp Written Blocks": 0,
+        },
+    )
+
+    metrics = analyze_plan([explain_entry(sort, execution_time=1.0)])
+
+    assert "Nested Loop" not in metrics.bottleneck_nodes
+    assert metrics.bottleneck_nodes == []

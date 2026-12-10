@@ -387,3 +387,50 @@ def test_models_use_strict_model_config(factory: Callable[[], BaseModel]) -> Non
 
     assert model_cls.model_config["frozen"] is True
     assert model_cls.model_config["extra"] == "forbid"
+
+
+@pytest.mark.parametrize("field", ["execution_time_ms", "planning_time_ms"])
+def test_plan_metrics_rejects_negative_execution_and_planning_time(field: str) -> None:
+    with pytest.raises(ValidationError):
+        make_plan_metrics(**{field: -0.05})
+
+
+@pytest.mark.parametrize("length", [15, 800])
+def test_diagnostic_report_exact_length_boundaries(length: int) -> None:
+    report = DiagnosticReport(
+        bottlenecks=["Seq Scan"],
+        root_cause="x" * length,
+        recommended_strategy="y" * length,
+    )
+
+    assert len(report.root_cause) == length
+    assert len(report.recommended_strategy) == length
+
+
+def test_optimization_candidate_exact_length_boundaries() -> None:
+    candidate = OptimizationCandidate(
+        candidate_sql="x" * 10,
+        proposed_indexes=["idx_a", "idx_b"],
+        explanation="y" * 15,
+    )
+    long_explanation = OptimizationCandidate(
+        candidate_sql="SELECT 1 FROM orders",
+        proposed_indexes=["idx_a", "idx_b"],
+        explanation="z" * 1000,
+    )
+
+    assert len(candidate.candidate_sql) == 10
+    assert len(candidate.proposed_indexes) == 2
+    assert len(candidate.explanation) == 15
+    assert len(long_explanation.explanation) == 1000
+
+
+@pytest.mark.parametrize("bottleneck_count", [1, 5])
+def test_diagnostic_report_bottleneck_count_boundaries(bottleneck_count: int) -> None:
+    report = DiagnosticReport(
+        bottlenecks=["bottleneck"] * bottleneck_count,
+        root_cause="missing selective predicate",
+        recommended_strategy="add a sargable predicate",
+    )
+
+    assert len(report.bottlenecks) == bottleneck_count

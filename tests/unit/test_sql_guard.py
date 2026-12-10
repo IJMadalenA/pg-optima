@@ -401,3 +401,50 @@ def test_expression_indexes_without_functions_rejected(index: str) -> None:
 
     assert result.ok is False
     assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize("sql", ["  SELECT 1", "select 1"])
+def test_leading_whitespace_and_lowercase_select_are_valid(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is True
+
+
+def test_count_star_query_is_valid() -> None:
+    result = validate_input_sql("SELECT count(*) FROM t")
+
+    assert result.ok is True
+    assert result.tables == ["t"]
+
+
+@pytest.mark.parametrize("sql", ["SELECT 1", "CREATE TABLE x (a int)"])
+def test_index_guard_rejects_non_create_index_statements(sql: str) -> None:
+    result = validate_proposed_indexes([sql], {"t"}, RouteDecision.INDEX_ADVISORY)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+def test_index_guard_rejects_multiple_statements_in_one_string() -> None:
+    result = validate_proposed_indexes(
+        ["CREATE INDEX a ON t (x); CREATE INDEX b ON t (y)"],
+        {"t"},
+        RouteDecision.INDEX_ADVISORY,
+    )
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT PG_SLEEP(1)",
+        "SELECT Pg_Catalog.Pg_Read_File('/x')",
+    ],
+)
+def test_prohibited_functions_are_case_insensitive(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
