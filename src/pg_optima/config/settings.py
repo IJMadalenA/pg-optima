@@ -6,7 +6,11 @@ SECRET_KEY = config.django_secret_key.get_secret_value()
 DEBUG = config.debug
 ALLOWED_HOSTS = config.allowed_hosts
 
-INSTALLED_APPS: list[str] = ["django.contrib.staticfiles", "ninja"]
+INSTALLED_APPS: list[str] = [
+    "django.contrib.staticfiles",
+    "ninja",
+    "pg_optima.features.audit_sql",
+]
 MIDDLEWARE: list[str] = []
 ROOT_URLCONF = "pg_optima.config.urls"
 
