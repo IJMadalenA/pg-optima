@@ -141,3 +141,18 @@ def test_rollback_when_index_creation_fails(executor, ro_conn) -> None:
         ).fetchone()
         assert row is not None
         assert row[0] == 0
+
+
+def test_multi_statement_sql_rejected_in_measure_explain(executor, ro_conn) -> None:
+    with pytest.raises(SandboxRuntimeError):
+        executor.measure_explain("SELECT 1; COMMIT")
+
+    metrics = executor.measure_explain("SELECT 1")
+    assert metrics.actual_rows == 1
+
+    with pytest.raises(SandboxRuntimeError):
+        executor.measure_explain("SELECT 1; DROP TABLE orders")
+
+    row = ro_conn.execute("SELECT count(*) FROM orders").fetchone()
+    assert row is not None
+    assert row[0] == 200000
