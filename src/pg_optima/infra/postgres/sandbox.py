@@ -62,8 +62,11 @@ FROM (SELECT * FROM cand_numbered EXCEPT ALL SELECT * FROM orig_numbered) AS e
 """
 
 _COUNT_SQL = """
-WITH orig AS ({original})
-SELECT count(*) FROM (SELECT 1 FROM orig LIMIT %s) AS o
+WITH orig AS ({original}),
+     cand AS ({candidate})
+SELECT
+    (SELECT count(*) FROM (SELECT 1 FROM orig LIMIT %s) AS o) AS original_count,
+    (SELECT count(*) FROM (SELECT 1 FROM cand LIMIT %s) AS c) AS candidate_count
 """
 
 _PREFLIGHT_SQL = "SELECT * FROM ({sql}) AS q LIMIT 0"
@@ -288,13 +291,14 @@ class PostgresSandboxExecutor:
         max_rows = self._settings.max_equivalence_rows
         limit = max_rows + 1
         row = connection.execute(
-            _validated_sql(_COUNT_SQL.format(original=original)),
-            (limit,),
+            _validated_sql(_COUNT_SQL.format(original=original, candidate=candidate)),
+            (limit, limit),
         ).fetchone()
         if row is None:
             raise SandboxRuntimeError("row guard returned no rows")
         original_count = int(row[0])
-        if original_count > max_rows:
+        candidate_count = int(row[1])
+        if original_count > max_rows or candidate_count > max_rows:
             return EquivalenceResult(is_equivalent=False, warning="MAX_EQUIVALENCE_ROWS_EXCEEDED")
 
         guard = validate_input_sql(original)
