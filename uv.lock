@@ -193,6 +193,18 @@ wheels = [
 ]
 
 [[package]]
+name = "django-unfold"
+version = "0.112.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3e/c7/52444bdfcea14986a573c70f6b6e98b5fa640242ee4fa6a2104983ec190f/django_unfold-0.112.0.tar.gz", hash = "sha256:ced2ed9cbc27d908a79ba6c0c48f9fc5b9503ca1b80a2cd80206dc4865ef9fc8", size = 1177005, upload-time = "2026-12-07T08:28:31.202Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0b/1c/4bf61ee81eb46781a545db040a0d4f497029a89a7af421e94289f43c915c/django_unfold-0.112.0-py3-none-any.whl", hash = "sha256:e814dade2a057f2e6579c6378a2104f581879159e68f9412f0700d9c38b044cc", size = 1307710, upload-time = "2026-12-07T08:28:29.986Z" },
+]
+
+[[package]]
 name = "h11"
 version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -284,6 +296,7 @@ source = { editable = "." }
 dependencies = [
     { name = "django" },
     { name = "django-ninja" },
+    { name = "django-unfold" },
     { name = "httpx" },
     { name = "psycopg", extra = ["binary", "pool"] },
     { name = "pydantic" },
@@ -307,6 +320,7 @@ dev = [
 requires-dist = [
     { name = "django", specifier = ">=5.2,<6.0" },
     { name = "django-ninja", specifier = ">=1.4" },
+    { name = "django-unfold", specifier = "==0.112.0" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.11" },
