@@ -40,7 +40,7 @@ def test_cost_is_decimal_exact_for_small_token_counts() -> None:
 
     assert isinstance(cost, Decimal)
     assert cost == Decimal("0.0000018")
-    assert cost != Decimal(str(12 * 0.15 / 1_000_000))
+    assert cost != Decimal(str(12 * 0.15)) / Decimal(1_000_000)
 
 
 def test_cost_combines_prompt_and_completion_tokens() -> None:
