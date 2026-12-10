@@ -1,7 +1,176 @@
+"""Dashboard views."""
+
+from datetime import date
+from typing import Any
+
+from django.contrib import admin, messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.paginator import Paginator
+from django.db import connection
 from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+
+from pg_optima.composition import executor_scope
+from pg_optima.config.env import get_settings
+from pg_optima.core.contracts import AuditStatus, RouteDecision
+from pg_optima.features.audit_sql.models import AuditRun
+
+from .forms import SystemSettingsForm
+from .models import SystemSettings
+from .services import dashboard_summary, error_rows, run_metrics, sql_diff, top_slow_runs
+
+
+def _render(request: HttpRequest, template: str, **extra: Any) -> HttpResponse:
+    context = admin.site.each_context(request)
+    context.update(extra)
+    return render(request, template, context)
+
+
+def _health() -> dict[str, str]:
+    app_db = "ok"
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:
+        app_db = "error"
+
+    sandbox_db = "ok"
+    try:
+        with executor_scope() as executor:
+            if not executor.ping():
+                sandbox_db = "error"
+    except Exception:
+        sandbox_db = "error"
+
+    return {"app_db": app_db, "sandbox_db": sandbox_db}
+
+
+def _trend_points(trend: list[dict[str, Any]]) -> str:
+    if not trend:
+        return ""
+    width, height = 600, 120
+    peak = max(entry["total"] for entry in trend) or 1
+    step = width / max(len(trend) - 1, 1)
+    return " ".join(
+        f"{index * step:.1f},{height - entry['total'] / peak * height:.1f}"
+        for index, entry in enumerate(trend)
+    )
 
 
 @staff_member_required
 def home(request: HttpRequest) -> HttpResponse:
-    return HttpResponse("pg-optima dashboard")
+    summary = dashboard_summary()
+    return _render(
+        request,
+        "dashboard/home.html",
+        summary=summary,
+        top_slow=top_slow_runs(),
+        health=_health(),
+        trend_points=_trend_points(summary["trend"]),
+    )
+
+
+def _parse_date(value: str) -> date | None:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+@staff_member_required
+def run_list(request: HttpRequest) -> HttpResponse:
+    filters = {
+        "status": request.GET.get("status", ""),
+        "route": request.GET.get("route", ""),
+        "failure_code": request.GET.get("failure_code", ""),
+        "q": request.GET.get("q", ""),
+        "date_from": request.GET.get("date_from", ""),
+        "date_to": request.GET.get("date_to", ""),
+    }
+    runs = AuditRun.objects.all()  # ty: ignore[missing-attribute]
+
+    if filters["status"]:
+        runs = runs.filter(status=filters["status"])
+    if filters["route"]:
+        runs = runs.filter(route=filters["route"])
+    if filters["failure_code"]:
+        runs = runs.filter(iterations__failure_code=filters["failure_code"]).distinct()
+    if filters["q"]:
+        runs = runs.filter(original_sql__icontains=filters["q"])
+    date_from = _parse_date(filters["date_from"])
+    if date_from is not None:
+        runs = runs.filter(created_at__date__gte=date_from)
+    date_to = _parse_date(filters["date_to"])
+    if date_to is not None:
+        runs = runs.filter(created_at__date__lte=date_to)
+
+    page_obj = Paginator(runs.order_by("-created_at"), 25).get_page(request.GET.get("page"))
+    return _render(
+        request,
+        "dashboard/run_list.html",
+        page_obj=page_obj,
+        status_choices=list(AuditStatus),
+        route_choices=list(RouteDecision),
+        filters=filters,
+    )
+
+
+@staff_member_required
+def run_detail(request: HttpRequest, run_id: Any) -> HttpResponse:
+    run = get_object_or_404(
+        AuditRun.objects.prefetch_related("iterations"),  # ty: ignore[missing-attribute]
+        pk=run_id,
+    )
+    diff_lines = (
+        sql_diff(run.original_sql, run.best_candidate_sql) if run.best_candidate_sql else []
+    )
+    return _render(
+        request,
+        "dashboard/run_detail.html",
+        run=run,
+        diff_lines=diff_lines,
+        metrics=run_metrics(run),
+    )
+
+
+@staff_member_required
+def error_list(request: HttpRequest) -> HttpResponse:
+    rows = error_rows()
+    return _render(
+        request,
+        "dashboard/error_list.html",
+        runs=rows["runs"],
+        iterations=rows["iterations"],
+    )
+
+
+@staff_member_required
+def settings_view(request: HttpRequest) -> HttpResponse:
+    row = SystemSettings.load()
+    if request.method == "POST":
+        form = SystemSettingsForm(request.POST, instance=row)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Configuración guardada.")
+            return redirect("dashboard:settings")
+    else:
+        form = SystemSettingsForm(instance=row)
+    return _render(
+        request,
+        "dashboard/settings.html",
+        form=form,
+        api_key_configured=get_settings().llm_api_key is not None,
+    )
+
+
+@staff_member_required
+def schema_view(request: HttpRequest) -> HttpResponse:
+    return _render(
+        request,
+        "dashboard/schema.html",
+        tables=[],
+        selected=None,
+        snapshot=None,
+        mermaid_source="",
+        schema_error=None,
+    )

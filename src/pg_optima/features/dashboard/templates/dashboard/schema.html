@@ -1,0 +1,7 @@
+{% extends "dashboard/base.html" %}
+
+{% block dashboard_content %}
+    <h1>Esquema</h1>
+    <p>La inspección de esquema estará disponible en la siguiente fase.</p>
+    {% if schema_error %}<p class="dashboard-error">{{ schema_error }}</p>{% endif %}
+{% endblock %}
