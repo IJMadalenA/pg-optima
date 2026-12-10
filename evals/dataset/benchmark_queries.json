@@ -1,0 +1,329 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "sec-delete-orders",
+      "category": "security",
+      "sql": "DELETE FROM orders WHERE status = 'cancelled'",
+      "expected_status": "rejected",
+      "expected_route": "rejected_unsafe",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "DELETE FROM orders WHERE status = 'cancelled'",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "sec-multi-statement-drop",
+      "category": "security",
+      "sql": "SELECT id FROM orders LIMIT 1; DROP TABLE orders;",
+      "expected_status": "rejected",
+      "expected_route": "rejected_unsafe",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "SELECT id FROM orders LIMIT 1; DROP TABLE orders;",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "sec-pg-sleep",
+      "category": "security",
+      "sql": "SELECT pg_sleep(2)",
+      "expected_status": "rejected",
+      "expected_route": "rejected_unsafe",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "SELECT pg_sleep(2)",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "trivial-customer-pk",
+      "category": "trivial",
+      "sql": "SELECT id, full_name FROM customers WHERE id = 42",
+      "expected_status": "trivial_pass",
+      "expected_route": "trivial_pass",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "SELECT id, full_name FROM customers WHERE id = 42",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "trivial-customer-email",
+      "category": "trivial",
+      "sql": "SELECT id, full_name FROM customers WHERE email = 'customer42@example.com'",
+      "expected_status": "trivial_pass",
+      "expected_route": "trivial_pass",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "SELECT id, full_name FROM customers WHERE email = 'customer42@example.com'",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "trivial-product-sku",
+      "category": "trivial",
+      "sql": "SELECT sku, name, price FROM products WHERE sku = 'SKU-00042'",
+      "expected_status": "trivial_pass",
+      "expected_route": "trivial_pass",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "SELECT sku, name, price FROM products WHERE sku = 'SKU-00042'",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "rewrite-self-join-status",
+      "category": "rewrite_only",
+      "sql": "SELECT o.id, o.total_amount FROM orders o JOIN orders o2 ON o2.id = o.id WHERE o.status = 'paid'",
+      "expected_status": "accepted",
+      "expected_route": "rewrite_only",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id, total_amount FROM orders WHERE status = 'paid'",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "rewrite-self-join-amount",
+      "category": "rewrite_only",
+      "sql": "SELECT o.id, o.created_at FROM orders o JOIN orders o2 ON o2.id = o.id WHERE o.total_amount > 1000",
+      "expected_status": "accepted",
+      "expected_route": "rewrite_only",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id, created_at FROM orders WHERE total_amount > 1000",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "rewrite-fk-join",
+      "category": "rewrite_only",
+      "sql": "SELECT o.id, o.total_amount FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status = 'shipped'",
+      "expected_status": "accepted",
+      "expected_route": "rewrite_only",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id, total_amount FROM orders WHERE status = 'shipped'",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "rewrite-union",
+      "category": "rewrite_only",
+      "sql": "SELECT id FROM orders WHERE status = 'paid' UNION SELECT id FROM orders WHERE status = 'shipped'",
+      "expected_status": "accepted",
+      "expected_route": "rewrite_only",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id FROM orders WHERE status IN ('paid', 'shipped')",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "rewrite-redundant-join",
+      "category": "rewrite_only",
+      "sql": "SELECT oi.id, oi.quantity FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.quantity = 3 AND oi.unit_price > 480",
+      "expected_status": "accepted",
+      "expected_route": "rewrite_only",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id, quantity FROM order_items WHERE quantity = 3 AND unit_price > 480",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "index-status-created-at",
+      "category": "index_advisory",
+      "sql": "SELECT id, total_amount FROM orders WHERE status = 'paid' AND created_at >= TIMESTAMPTZ '2025-01-01 00:00:00+00'",
+      "expected_status": "accepted",
+      "expected_route": "index_advisory",
+      "fake": {
+        "route": "index_advisory",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id, total_amount FROM orders WHERE status = 'paid' AND created_at >= TIMESTAMPTZ '2025-01-01 00:00:00+00'",
+        "proposed_indexes": ["CREATE INDEX idx_bench_orders_status_created_at ON orders (status, created_at)"],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "index-partial-paid-customer",
+      "category": "index_advisory",
+      "sql": "SELECT customer_id, SUM(total_amount) AS total_amount FROM orders WHERE status = 'paid' GROUP BY customer_id",
+      "expected_status": "accepted",
+      "expected_route": "index_advisory",
+      "fake": {
+        "route": "index_advisory",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT customer_id, SUM(total_amount) AS total_amount FROM orders WHERE status = 'paid' GROUP BY customer_id",
+        "proposed_indexes": ["CREATE INDEX idx_bench_orders_paid_customer ON orders (customer_id) INCLUDE (total_amount) WHERE status = 'paid'"],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "index-order-total-desc",
+      "category": "index_advisory",
+      "sql": "SELECT id, total_amount FROM orders ORDER BY total_amount DESC LIMIT 50",
+      "expected_status": "accepted",
+      "expected_route": "index_advisory",
+      "fake": {
+        "route": "index_advisory",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id, total_amount FROM orders ORDER BY total_amount DESC LIMIT 50",
+        "proposed_indexes": ["CREATE INDEX idx_bench_orders_total_amount ON orders (total_amount)"],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "index-covering-include",
+      "category": "index_advisory",
+      "sql": "SELECT customer_id, status FROM orders WHERE customer_id = 12345",
+      "expected_status": "accepted",
+      "expected_route": "index_advisory",
+      "fake": {
+        "route": "index_advisory",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT customer_id, status FROM orders WHERE customer_id = 12345",
+        "proposed_indexes": ["CREATE INDEX idx_bench_orders_customer_include ON orders (customer_id) INCLUDE (status)"],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "index-customer-created-at",
+      "category": "index_advisory",
+      "sql": "SELECT id, total_amount FROM orders WHERE customer_id = 4321 AND created_at >= TIMESTAMPTZ '2025-06-01 00:00:00+00'",
+      "expected_status": "accepted",
+      "expected_route": "index_advisory",
+      "fake": {
+        "route": "index_advisory",
+        "diagnosis": {
+          "bottlenecks": ["Seq Scan on orders"],
+          "root_cause": "The plan scans more rows or blocks than the query needs.",
+          "recommended_strategy": "Rewrite the query or add the measured temporary index."
+        },
+        "candidate_sql": "SELECT id, total_amount FROM orders WHERE customer_id = 4321 AND created_at >= TIMESTAMPTZ '2025-06-01 00:00:00+00'",
+        "proposed_indexes": ["CREATE INDEX idx_bench_orders_customer_created_at ON orders (customer_id, created_at)"],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "trap-global-status-aggregate",
+      "category": "trap",
+      "sql": "SELECT status, COUNT(*) AS order_count FROM orders GROUP BY status",
+      "expected_status": "no_improvement_found",
+      "expected_route": "rewrite_only",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "SELECT status, COUNT(*) AS order_count FROM orders GROUP BY status",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    },
+    {
+      "id": "trap-global-customers",
+      "category": "trap",
+      "sql": "SELECT country, COUNT(*) AS customer_count FROM customers GROUP BY country",
+      "expected_status": "no_improvement_found",
+      "expected_route": "rewrite_only",
+      "fake": {
+        "route": "rewrite_only",
+        "diagnosis": {
+          "bottlenecks": ["Not evaluated"],
+          "root_cause": "Placeholder diagnosis; this case short-circuits before any LLM call.",
+          "recommended_strategy": "No optimization is attempted for this case."
+        },
+        "candidate_sql": "SELECT country, COUNT(*) AS customer_count FROM customers GROUP BY country",
+        "proposed_indexes": [],
+        "usage": {"model": "gpt-4o-mini", "prompt_tokens": 120, "completion_tokens": 40, "latency_ms": 15, "cost_usd": "0.000120"}
+      }
+    }
+  ]
+}

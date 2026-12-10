@@ -6,7 +6,18 @@ from typing import Annotated, Any, NoReturn
 
 import typer
 
+from pg_optima.evals.runner import (
+    DatasetError,
+    EvalReport,
+    evaluate_cases,
+    load_cases,
+    report_to_dict,
+    run_fake_dataset,
+)
+
 app = typer.Typer(no_args_is_help=True)
+
+_REPORT_META_KEYS = {"dataset", "provider", "total", "passed", "failed", "errors", "cases"}
 
 
 def _ensure_django() -> None:
@@ -21,25 +32,71 @@ def _fail(message: str, exit_code: int) -> NoReturn:
     raise typer.Exit(exit_code)
 
 
-def _load_dataset(path: Path) -> list[dict[str, Any]]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if isinstance(data, list):
-        cases = data
-    elif isinstance(data, dict):
-        cases = data.get("cases", data.get("queries"))
-    else:
-        raise ValueError("dataset must be a list or an object with 'cases' or 'queries'")
-    if not isinstance(cases, list):
-        raise ValueError("dataset must contain a list of cases")
-    parsed: list[dict[str, Any]] = []
-    for case in cases:
-        if not isinstance(case, dict):
-            raise ValueError("each case must be an object")
-        sql = case.get("sql")
-        if not isinstance(sql, str) or not sql.strip():
-            raise ValueError("each case requires a non-empty 'sql' string")
-        parsed.append(case)
-    return parsed
+def _load_dataset(path: Path, *, strict: bool) -> list[Any]:
+    try:
+        return load_cases(path, strict=strict)
+    except DatasetError as exc:
+        _fail(f"invalid dataset: {exc}", 2)
+
+
+def _report_payload(report: EvalReport) -> dict[str, Any]:
+    payload = report_to_dict(report)
+    metrics = {key: value for key, value in payload.items() if key not in _REPORT_META_KEYS}
+    return {
+        "dataset": payload["dataset"],
+        "total": payload["total"],
+        "passed": payload["passed"],
+        "failed": payload["failed"],
+        "provider": payload["provider"],
+        "metrics": metrics,
+        "errors": payload["errors"],
+        "cases": payload["cases"],
+    }
+
+
+def _run_fake_eval(dataset: Path) -> EvalReport:
+    cases = _load_dataset(dataset, strict=True)
+    _ensure_django()
+    from pg_optima.config.env import get_settings
+    from pg_optima.features.audit_sql.repository import DjangoAuditRepository
+    from pg_optima.infra.postgres.sandbox import PostgresSandboxExecutor
+
+    try:
+        settings = get_settings()
+        executor = PostgresSandboxExecutor(settings)
+    except Exception as exc:
+        _fail(f"evaluation config failed: {type(exc).__name__}", 2)
+    try:
+        return run_fake_dataset(
+            cases,
+            dataset=str(dataset),
+            settings=settings,
+            executor=executor,
+            repository=DjangoAuditRepository(),
+        )
+    except Exception as exc:
+        _fail(f"evaluation failed: {type(exc).__name__}", 1)
+    finally:
+        executor.close()
+
+
+def _run_openai_eval(dataset: Path) -> EvalReport:
+    cases = _load_dataset(dataset, strict=False)
+    _ensure_django()
+    from pg_optima.composition import ConfigError, orchestrator_scope
+
+    try:
+        with orchestrator_scope() as orchestrator:
+            return evaluate_cases(
+                cases,
+                lambda case: orchestrator.run(case.sql),
+                dataset=str(dataset),
+                provider="openai",
+            )
+    except ConfigError as exc:
+        _fail(str(exc), 2)
+    except Exception as exc:
+        _fail(f"evaluation failed: {type(exc).__name__}", 1)
 
 
 @app.callback()
@@ -108,51 +165,13 @@ def inspect_schema(
 @app.command()
 def eval(
     dataset: Annotated[Path, typer.Option("--dataset", help="Path to the JSON dataset")],
+    provider: Annotated[
+        str, typer.Option("--provider", help="LLM provider: openai or fake")
+    ] = "openai",
 ) -> None:
     """Run every dataset case through the audit graph and print a summary."""
-    try:
-        cases = _load_dataset(dataset)
-    except (OSError, ValueError) as exc:
-        _fail(f"invalid dataset: {exc}", 2)
-
-    _ensure_django()
-    from pg_optima.composition import ConfigError, orchestrator_scope
-
-    results: list[dict[str, Any]] = []
-    try:
-        with orchestrator_scope() as orchestrator:
-            for index, case in enumerate(cases):
-                result = orchestrator.run(case["sql"])
-                status = result.status.value
-                route = result.route.value if result.route is not None else None
-                expected_status = case.get("expected_status")
-                expected_route = case.get("expected_route")
-                if expected_status is None and expected_route is None:
-                    passed = status not in {"failed", "unrecoverable_error"}
-                else:
-                    passed = (expected_status is None or expected_status == status) and (
-                        expected_route is None or expected_route == route
-                    )
-                results.append(
-                    {
-                        "id": case.get("id", index),
-                        "status": status,
-                        "route": route,
-                        "passed": passed,
-                    }
-                )
-    except ConfigError as exc:
-        _fail(str(exc), 2)
-    except Exception as exc:
-        _fail(f"evaluation failed: {type(exc).__name__}", 1)
-
-    passed_count = sum(1 for result in results if result["passed"])
-    summary = {
-        "dataset": str(dataset),
-        "total": len(results),
-        "passed": passed_count,
-        "failed": len(results) - passed_count,
-        "cases": results,
-    }
-    typer.echo(json.dumps(summary, indent=2, ensure_ascii=False))
-    raise typer.Exit(0 if passed_count == len(results) else 1)
+    if provider not in {"openai", "fake"}:
+        _fail(f"unknown provider: {provider}", 2)
+    report = _run_fake_eval(dataset) if provider == "fake" else _run_openai_eval(dataset)
+    typer.echo(json.dumps(_report_payload(report), indent=2, ensure_ascii=False))
+    raise typer.Exit(0 if report.passed == report.total else 1)
