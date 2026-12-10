@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     sandbox_ddl_dsn: str = "postgresql://sandbox_ddl:sandbox_ddl@localhost:5434/sandbox"
     sandbox_statement_timeout_ms: int = 5000
     sandbox_index_timeout_ms: int = 10000
+    max_equivalence_rows: int = 100000
 
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: SecretStr | None = None

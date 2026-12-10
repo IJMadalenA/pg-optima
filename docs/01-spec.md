@@ -46,7 +46,7 @@ Evita gastar tokens en consultas inválidas, peligrosas o ya óptimas.
    - Cortocircuita como `TRIVIAL_PASS` (cero llamadas a LLM) si el plan base cumple simultáneamente:
      - `execution_time_ms <= 5.0`
      - `total_buffer_blocks <= 50` (`shared_hit + shared_read + temp_read + temp_written`)
-     - Sin nodos `Seq Scan` sobre tablas con `reltuples > 10000`.
+     - Sin nodos `Seq Scan` sobre tablas con `actual_rows > 10000` (`reltuples` no está disponible en `EXPLAIN`; el criterio implementado usa las filas reales del nodo).
 
 2. **Nivel 2 — Clasificador ligero (modelo económico/rápido):**
    - Clasifica las consultas que superan el Nivel 1 en una de dos rutas operativas:

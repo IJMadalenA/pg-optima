@@ -52,6 +52,7 @@ DJANGO_SETTINGS_MODULE = "pg_optima.config.settings"
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["integration: tests that require the docker compose sandbox stack"]
 
 [tool.coverage.run]
 source = ["pg_optima"]

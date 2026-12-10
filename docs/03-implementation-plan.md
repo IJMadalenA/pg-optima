@@ -69,7 +69,7 @@ uv run ty check
    - `measure_explain(sql: str, proposed_indexes: list[str] = ()) -> PlanMetrics`: ejecuta 1 warmup + 3 mediciones con `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
    - `check_equivalence(original_sql: str, candidate_sql: str, proposed_indexes: list[str], preserve_order: bool) -> EquivalenceResult`:
      - Ejecuta comprobación bidireccional `EXCEPT ALL`.
-     - Si `preserve_order=True`, añade verificación posicional ordenada mediante `ROW_NUMBER()` sobre CTEs.
+     - Si `preserve_order=True`, añade verificación posicional ordenada mediante `ROW_NUMBER()` sobre CTEs, aplicando `max_equivalence_rows=100000`.
    - Garantizar `ROLLBACK` obligatorio en bloque `finally` en toda transacción con `sandbox_ddl`.
    - Capturar y traducir excepciones `psycopg` (`QueryCanceled` -> `TIMEOUT`, `SyntaxError`/`UndefinedColumn` -> `RUNTIME_ERROR`, `DatatypeMismatch` -> `SCHEMA_MISMATCH`).
 4. Escribir tests de integración reales contra `sandbox_db` en `tests/integration/test_sandbox_executor.py` y `test_equivalence_oracle.py`:

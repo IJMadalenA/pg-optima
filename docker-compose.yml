@@ -31,13 +31,17 @@ services:
     networks:
       - sandbox_net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sandbox_admin -d sandbox"]
+      test: ["CMD-SHELL", "psql -U sandbox_admin -d sandbox -tAc 'SELECT count(*) FROM orders' | grep -qx 200000"]
       interval: 3s
       timeout: 3s
       retries: 20
+      start_period: 30s
 
   app:
     build: .
+    env_file:
+      - path: .env
+        required: false
     environment:
       PGOPTIMA_DEBUG: "true"
       PGOPTIMA_APP_DB_HOST: app_db

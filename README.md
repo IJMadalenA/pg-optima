@@ -7,8 +7,10 @@ reducción de coste medida con `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
 ## Arranque
 
 ```bash
-docker compose up -d
+cp .env.example .env
 uv sync
+uv run prek install
+docker compose up -d
 uv run pytest
 ```
 

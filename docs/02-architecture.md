@@ -123,6 +123,8 @@ Todos los modelos deben usar `ConfigDict(frozen=True, extra="forbid")` para impe
 
 ```python
 from enum import StrEnum
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -141,6 +143,7 @@ class AuditStatus(StrEnum):
     NO_IMPROVEMENT_FOUND = "no_improvement_found"
     BUDGET_EXCEEDED = "budget_exceeded"
     FAILED = "failed"
+    UNRECOVERABLE_ERROR = "unrecoverable_error"
 
 
 class FailureCode(StrEnum):
@@ -151,6 +154,19 @@ class FailureCode(StrEnum):
     SCHEMA_MISMATCH = "schema_mismatch"
     SEMANTIC_MISMATCH = "semantic_mismatch"
     INSUFFICIENT_GAIN = "insufficient_gain"
+
+
+# Contrato único para validar SQL de entrada e índices propuestos. La validación
+# de índices deja `tables` y los flags en sus valores por defecto.
+class GuardResult(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ok: bool
+    failure_code: FailureCode | None = None
+    detail: str = ""
+    tables: list[str] = Field(default_factory=list)
+    has_top_level_order_by: bool = False
+    has_limit_without_order: bool = False
 
 
 class PlanMetrics(BaseModel):
@@ -197,7 +213,7 @@ class RouterClassification(BaseModel):
     """Salida estructurada del LLM clasificador (Nivel 2)."""
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    route: RouteDecision
+    route: Literal[RouteDecision.REWRITE_ONLY, RouteDecision.INDEX_ADVISORY]
     rationale: str = Field(min_length=10, max_length=500)
 
 
