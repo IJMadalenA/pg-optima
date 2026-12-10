@@ -13,7 +13,7 @@ class AuditRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sql: str = Field(max_length=10000)
-    max_iterations: int = Field(3, ge=1, le=5)
+    max_iterations: int | None = Field(None, ge=1, le=5)
     allow_index_advisory: bool = True
     max_cost_usd: Decimal | None = Field(None, gt=0)
 

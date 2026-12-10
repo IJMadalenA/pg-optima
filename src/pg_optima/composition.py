@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 from django.conf import settings as django_settings
 
-from pg_optima.config.env import Settings, get_settings
+from pg_optima.config.env import Settings
 from pg_optima.features.audit_sql.repository import DjangoAuditRepository
 from pg_optima.features.audit_sql.service import AuditOrchestrator
 from pg_optima.infra.llm.openai_compat import OpenAICompatibleProvider
@@ -60,7 +60,9 @@ def orchestrator_scope() -> Generator[AuditOrchestrator]:
         yield factory()
         return
 
-    settings = get_settings()
+    from pg_optima.features.dashboard.services import effective_settings
+
+    settings = effective_settings()
     provider = build_provider(settings)
     executor: PostgresSandboxExecutor | None = None
     try:
@@ -84,7 +86,9 @@ def executor_scope() -> Generator[PostgresSandboxExecutor]:
         yield factory()
         return
 
-    executor = build_executor(get_settings())
+    from pg_optima.features.dashboard.services import effective_settings
+
+    executor = build_executor(effective_settings())
     try:
         yield executor
     finally:

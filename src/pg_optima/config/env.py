@@ -1,7 +1,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     llm_synthesis_model: str = "gpt-4o-mini"
     llm_timeout_s: float = 30.0
 
+    max_iterations: int = Field(default=3, ge=1, le=5)
     max_tokens_per_run: int = 16000
     max_cost_usd: Decimal = Decimal("0.15")
     run_timeout_s: int = 90
