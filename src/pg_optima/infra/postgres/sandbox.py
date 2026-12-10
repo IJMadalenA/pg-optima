@@ -97,7 +97,7 @@ def _normalize_sql(value: str) -> str:
 def parse_single_statement(sql_text: str, *, context: str) -> exp.Expression:
     try:
         parsed = sqlglot.parse(sql_text, read="postgres")
-    except sqlglot.errors.ParseError:
+    except sqlglot.errors.SqlglotError:
         raise SandboxRuntimeError(f"{context}: invalid SQL") from None
     statements = [statement for statement in parsed if statement is not None]
     if len(statements) != 1:
