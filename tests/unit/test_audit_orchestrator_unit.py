@@ -385,3 +385,30 @@ def test_comment_only_candidate_is_not_partial_improvement() -> None:
 
     assert result.status == AuditStatus.NO_IMPROVEMENT_FOUND
     assert result.best_candidate_sql == ""
+
+
+def test_sibling_scope_cte_cannot_hide_table_expansion() -> None:
+    original_sql = "SELECT id FROM orders"
+    candidate_sql = (
+        "SELECT id FROM customers "
+        "UNION ALL "
+        "SELECT id FROM (WITH customers AS (SELECT 1 AS id) SELECT id FROM customers) AS x"
+    )
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate(candidate_sql)],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
+    assert executor.equivalence_calls == []

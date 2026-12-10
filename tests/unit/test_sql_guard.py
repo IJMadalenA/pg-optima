@@ -540,3 +540,15 @@ def test_limit_with_top_level_order_does_not_need_order(sql: str) -> None:
     assert result.ok is True
     assert result.has_top_level_order_by is True
     assert result.has_limit_without_order is False
+
+
+def test_sibling_scope_cte_does_not_hide_real_table() -> None:
+    sql = (
+        "SELECT id FROM customers "
+        "UNION ALL "
+        "SELECT id FROM (WITH customers AS (SELECT 1 AS id) SELECT id FROM customers) AS x"
+    )
+    result = validate_input_sql(sql)
+
+    assert result.ok is True
+    assert result.tables == ["customers"]
