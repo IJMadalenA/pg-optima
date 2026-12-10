@@ -27,7 +27,6 @@ Compose.
 - Fase 5: el runner de evals usa FakeLLMProvider y mide el motor determinista + corpus, no la calidad de un LLM real; el proveedor OpenAI no se ejecutó. Las medianas de tiempo son ruidosas por hardware; buffers y el resto de campos deterministas son la referencia estable. [src/pg_optima/evals/runner.py]
 
 ## Notes
-- New feature: feat: add audit orchestrator state machine [src/pg_optima/features/audit_sql/service.py]
 - Merge: merge: phase 3 llm layer and audit orchestrator
 - gotcha: Fase 3 también quedó sin mutation score por ausencia de mutmut/cosmic-ray/stryker; cobertura 95.29 % pero hay ramas de deadline, errores sandbox y provider sin test directo. Ejecutar mutación cuando se autorice la herramienta. [src/pg_optima/features/audit_sql/service.py]
 - New feature: feat: expose phase 4 audit API and CLI [src/pg_optima/cli/main.py]
@@ -37,6 +36,7 @@ Compose.
 - Merge: merge: phase 5 evals and documentation
 - gotcha: `pg-optima eval --provider fake` no lee PGOPTIMA_LLM_API_KEY ni crea clientes HTTP, pero sí escribe AuditRun/AuditIteration en app_db y ejecuta EXPLAIN real en sandbox_db; no es un test puro en memoria. Los índices de benchmark se revierten. [src/pg_optima/evals/runner.py]
 - New feature: feat(logging): configure pg_optima stream logger [src/pg_optima/config/settings.py]
+- New feature: feat(guard): add schema-qualified table identity and extend denylist [src/pg_optima/core/contracts.py]
 
 ## Key files
 - `pricing.py`
