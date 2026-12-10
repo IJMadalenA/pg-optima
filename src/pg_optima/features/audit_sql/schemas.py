@@ -23,6 +23,8 @@ class AuditRequest(BaseModel):
         stripped = value.strip()
         if not stripped:
             raise ValueError("sql must not be empty")
+        if "\x00" in stripped:
+            raise ValueError("NUL bytes are not allowed in sql")
         return stripped
 
 

@@ -328,3 +328,22 @@ def test_api_responses_do_not_leak_credentials() -> None:
         text = response.content.decode("utf-8", errors="replace")
         for marker in LEAK_MARKERS:
             assert marker not in text, f"response leaked {marker!r}: {text[:400]!r}"
+
+
+class _ExplodingOrchestrator:
+    def run(self, sql: str, **kwargs: Any) -> Any:
+        raise AssertionError("provider/orchestrator must not be called for NUL input")
+
+
+def _exploding_orchestrator_factory() -> _ExplodingOrchestrator:
+    return _ExplodingOrchestrator()
+
+
+@override_settings(PGOPTIMA_ORCHESTRATOR_FACTORY=_exploding_orchestrator_factory)
+def test_post_nul_byte_returns_422_without_provider_call() -> None:
+    response = _post(_client(), {"sql": "SELECT 1\u0000"})
+
+    assert response.status_code == 422, response.content[:400]
+    body = response.content.decode("utf-8", errors="replace")
+    assert "sk-" not in body
+    assert "postgresql://" not in body
