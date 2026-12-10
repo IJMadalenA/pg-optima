@@ -54,7 +54,8 @@ SELECT
     TIMESTAMPTZ '2024-01-01 00:00:00+00' + (random() * 730) * INTERVAL '1 day'
 FROM generate_series(1, 300000) AS s(i);
 
-ANALYZE;
+-- Vacuum so cold-start plans see the same all-visible pages as a warm sandbox.
+VACUUM (ANALYZE);
 
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO sandbox_ro;
 
