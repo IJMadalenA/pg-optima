@@ -18,7 +18,7 @@ _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 - [x] Fase 2 — Sandbox Executor y oráculo de equivalencia (`docs/superpowers/plans/2026-12-10-phase-2-sandbox.md`)
 - [x] Fase 3 — Capa LLM y orquestador (`docs/superpowers/plans/2026-12-10-phase-3-orchestrator.md`)
 - [x] Fase 4 — API Django-Ninja y CLI (`docs/superpowers/plans/2026-12-10-phase-4-api-cli.md`)
-- [ ] Fase 5 — Evals y documentación
+- [x] Fase 5 — Evals y documentación (`docs/superpowers/plans/2026-12-10-phase-5-evals-docs.md`)
 
 ## Next
 _Queued, but not started._
@@ -35,4 +35,4 @@ _Move completed plans here so the top stays about the future._
 - Fase 2 — Sandbox Executor y equivalencia: 289 tests, cobertura infra 93 %, bandit 0, aislamiento y rollback verificados; mutación bloqueada por herramienta ausente. Merge `e8a4442`.
 - Fase 3 — LLM y orquestador: 357 tests, cobertura 95.29 %, e2e de 7 escenarios, presupuesto exacto y rollback de índices. Merge `cdb0fff`.
 - Fase 4 — API y CLI: 390 tests, cobertura 93.97 %, health/docs/openapi 200, NUL rechazado 422, fuzz HTTP sin 500. Merge `f631e46`.
-- Fase 3 — LLM y orquestador: 357 tests, cobertura 95.29 %, e2e de 7 escenarios, presupuesto y rollback verificados; mutación bloqueada. Merge `cdb0fff`.
+- Fase 5 — Evals y documentación: 18/18 casos, 408 tests, cobertura 92.61 %, 3 ADRs y README profesional; mutación no ejecutada. Merge `3154ada`.

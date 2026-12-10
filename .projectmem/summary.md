@@ -24,10 +24,9 @@ Compose.
 - Fase 2: PostgresSandboxExecutor valida sintaxis de una sola sentencia y rechaza control transaccional por sí mismo, pero la política SELECT-only y funciones prohibidas sigue siendo responsabilidad de sql_guard upstream; Fase 3 debe cablearlo antes de cualquier llamada al executor. [src/pg_optima/infra/postgres/sandbox.py]
 - Fase 3: LLMProvider expone last_usage como LLMUsage (prompt/completion tokens, latencia, coste Decimal); el orquestador acumula uso exacto por llamada y falla cerrado si falta. Candidata idéntica al SQL original no se marca PARTIAL_IMPROVEMENT. [src/pg_optima/infra/protocols.py]
 - Fase 4: NUL en SQL se rechaza dos veces por defensa en profundidad: schema HTTP devuelve 422 sin invocar el orquestador y validate_input_sql devuelve syntax_error (CLI termina con run REJECTED). [src/pg_optima/core/sql_guard.py]
+- Fase 5: el runner de evals usa FakeLLMProvider y mide el motor determinista + corpus, no la calidad de un LLM real; el proveedor OpenAI no se ejecutó. Las medianas de tiempo son ruidosas por hardware; buffers y el resto de campos deterministas son la referencia estable. [src/pg_optima/evals/runner.py]
 
 ## Notes
-- Test probe — check writer access; will delete note not possible. Ignore.
-- New feature: feat: add llm pricing, openai-compatible provider and fake provider [src/pg_optima/infra/llm/__init__.py]
 - New feature: feat: persist audit runs and iterations [src/pg_optima/config/settings.py]
 - New feature: feat: add audit orchestrator state machine [src/pg_optima/features/audit_sql/service.py]
 - Merge: merge: phase 3 llm layer and audit orchestrator
@@ -36,6 +35,8 @@ Compose.
 - Merge: merge: phase 4 audit API and CLI
 - gotcha: el contenedor app no monta el código; tras cambiar src/ hay que reconstruir con `docker compose up -d --build app` antes de probar HTTP. Un contenedor viejo puede devolver 404 en /api/v1/health aunque los tests pasen. [docker-compose.yml]
 - New feature: feat: add phase 5 evaluation suite [evals/runner.py]
+- Merge: merge: phase 5 evals and documentation
+- gotcha: `pg-optima eval --provider fake` no lee PGOPTIMA_LLM_API_KEY ni crea clientes HTTP, pero sí escribe AuditRun/AuditIteration en app_db y ejecuta EXPLAIN real en sandbox_db; no es un test puro en memoria. Los índices de benchmark se revierten. [src/pg_optima/evals/runner.py]
 
 ## Key files
 - `pricing.py`
