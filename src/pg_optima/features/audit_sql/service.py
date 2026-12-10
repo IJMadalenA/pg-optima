@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+import sqlglot
+from sqlglot.errors import SqlglotError
+
 from pg_optima.config.env import Settings
 from pg_optima.core.budget import BudgetTracker
 from pg_optima.core.contracts import (
@@ -115,6 +118,9 @@ def _ast_policy_failure(
     sql_guard = validate_input_sql(candidate.candidate_sql)
     if not sql_guard.ok:
         return sql_guard.failure_code or FailureCode.POLICY_VIOLATION, sql_guard.detail
+    extra = sorted(set(sql_guard.tables) - set(allowed_tables))
+    if extra:
+        return FailureCode.POLICY_VIOLATION, f"table not allowed: {extra[0]}"
     index_guard = validate_proposed_indexes(candidate.proposed_indexes, set(allowed_tables), route)
     if not index_guard.ok:
         return index_guard.failure_code or FailureCode.POLICY_VIOLATION, index_guard.detail
@@ -123,6 +129,17 @@ def _ast_policy_failure(
 
 def _normalize_sql(sql: str) -> str:
     return sql.strip().removesuffix(";").strip()
+
+
+def _ast_equivalent(left: str, right: str) -> bool:
+    try:
+        left_ast = sqlglot.parse_one(left, read="postgres")
+        right_ast = sqlglot.parse_one(right, read="postgres")
+    except SqlglotError:
+        return _normalize_sql(left) == _normalize_sql(right)
+    return left_ast.sql(dialect="postgres", comments=False) == right_ast.sql(
+        dialect="postgres", comments=False
+    )
 
 
 def _sandbox_detail(exc: SandboxError) -> str:
@@ -480,7 +497,7 @@ class AuditOrchestrator:
                 state.time_reduction_pct = feedback.time_reduction_pct
                 self._persist(state)
                 break
-            if _normalize_sql(candidate.candidate_sql) != _normalize_sql(state.original_sql):
+            if not _ast_equivalent(candidate.candidate_sql, state.original_sql):
                 valid_candidates.append((candidate, candidate_metrics))
             feedback_history.append(feedback)
         else:
