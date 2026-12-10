@@ -6,9 +6,18 @@ SECRET_KEY = config.django_secret_key.get_secret_value()
 DEBUG = config.debug
 ALLOWED_HOSTS = config.allowed_hosts
 
-INSTALLED_APPS: list[str] = []
+INSTALLED_APPS: list[str] = ["django.contrib.staticfiles", "ninja"]
 MIDDLEWARE: list[str] = []
 ROOT_URLCONF = "pg_optima.config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {"context_processors": []},
+    }
+]
 
 DATABASES = {
     "default": {
@@ -20,6 +29,8 @@ DATABASES = {
         "PORT": config.app_db_port,
     }
 }
+
+STATIC_URL = "/static/"
 
 USE_TZ = True
 TIME_ZONE = "UTC"
