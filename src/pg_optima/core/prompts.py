@@ -41,8 +41,14 @@ def _messages(system: str, user: str) -> list[dict[str, str]]:
     ]
 
 
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _sql_and_schema(sql: str, schema: SchemaSnapshot) -> str:
-    return f"<sql>\n{sql}\n</sql>\n<schema>\n{schema.model_dump_json()}\n</schema>"
+    return (
+        f"<sql>\n{_escape(sql)}\n</sql>\n<schema>\n{_escape(schema.model_dump_json())}\n</schema>"
+    )
 
 
 def build_router_messages(
@@ -59,7 +65,8 @@ def build_diagnosis_messages(
 ) -> list[dict[str, str]]:
     user = (
         f"{_sql_and_schema(sql, schema)}\n"
-        f"<baseline_metrics>\n{baseline_metrics.model_dump_json()}\n</baseline_metrics>"
+        f"<baseline_metrics>\n{_escape(baseline_metrics.model_dump_json())}\n"
+        f"</baseline_metrics>"
     )
     return _messages(_DIAGNOSIS_SYSTEM, user)
 
@@ -70,7 +77,7 @@ def _feedback_block(feedback: Sequence[EvaluationFeedback]) -> str:
     lines = ["<feedback>"]
     for item in feedback[-MAX_FEEDBACK_ITEMS:]:
         failure_code = item.failure_code.value if item.failure_code else "none"
-        detail = item.detail[:MAX_FEEDBACK_DETAIL_CHARS]
+        detail = _escape(item.detail[:MAX_FEEDBACK_DETAIL_CHARS])
         lines.append(f"- passed={item.passed} failure_code={failure_code} detail={detail}")
     lines.append("</feedback>")
     return "\n".join(lines)
@@ -92,7 +99,7 @@ def build_synthesis_messages(
 
     user = (
         f"{_sql_and_schema(sql, schema)}\n"
-        f"<diagnosis>\n{diagnosis.model_dump_json()}\n</diagnosis>\n"
+        f"<diagnosis>\n{_escape(diagnosis.model_dump_json())}\n</diagnosis>\n"
         f"<route>\n{route.value}\n</route>\n"
         f"{_feedback_block(feedback)}"
     )

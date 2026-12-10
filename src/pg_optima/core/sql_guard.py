@@ -2,7 +2,7 @@ import re
 
 import sqlglot
 from sqlglot import exp
-from sqlglot.errors import ParseError
+from sqlglot.errors import SqlglotError
 
 from pg_optima.core.contracts import FailureCode, GuardResult, RouteDecision
 
@@ -49,7 +49,7 @@ def validate_input_sql(sql: str) -> GuardResult:
 
     try:
         statements = _parse_statements(sql)
-    except ParseError as exc:
+    except SqlglotError as exc:
         return _syntax_error(str(exc))
 
     if not statements:
@@ -62,13 +62,11 @@ def validate_input_sql(sql: str) -> GuardResult:
     if not isinstance(root, (exp.Select, exp.SetOperation)):
         return _policy_violation("root statement must be a SELECT or a set operation")
 
-    if root.args.get("into"):
-        return _policy_violation("SELECT INTO is not allowed")
-
-    if root.args.get("locks"):
-        return _policy_violation("row locking clauses are not allowed")
-
     for node in root.walk():
+        if node.args.get("locks"):
+            return _policy_violation("row locking clauses are not allowed")
+        if isinstance(node, exp.Select) and node.args.get("into"):
+            return _policy_violation("SELECT INTO is not allowed")
         if isinstance(node, exp.Func) and node.name.lower() in _PROHIBITED_FUNCTIONS:
             return _policy_violation(f"prohibited function: {node.name}")
         if isinstance(node, _DML_NODES):
@@ -79,7 +77,9 @@ def validate_input_sql(sql: str) -> GuardResult:
         {
             table.name
             for table in root.find_all(exp.Table)
-            if table.name and table.name not in cte_aliases
+            if table.name
+            and table.name not in cte_aliases
+            and table.find_ancestor(exp.Into) is None
         }
     )
 
@@ -111,7 +111,7 @@ def validate_proposed_indexes(
     for sql in indexes:
         try:
             statements = _parse_statements(sql)
-        except ParseError as exc:
+        except SqlglotError as exc:
             return _syntax_error(str(exc))
 
         if len(statements) != 1:
@@ -136,5 +136,14 @@ def validate_proposed_indexes(
 
         if any(isinstance(node, exp.Func) for node in statement.walk()):
             return _policy_violation("index expressions are not allowed")
+
+        index = statement.this
+        params = index.args.get("params") if isinstance(index, exp.Index) else None
+        key_columns = params.args.get("columns") if params is not None else None
+        if not key_columns:
+            return _policy_violation("an index must define at least one key column")
+        for key in key_columns:
+            if not isinstance(key.this if isinstance(key, exp.Ordered) else key, exp.Column):
+                return _policy_violation("index keys must be plain columns")
 
     return GuardResult(ok=True)

@@ -6,14 +6,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class RouteDecision(StrEnum):
     REJECTED_UNSAFE = "rejected_unsafe"
-    TRIVIAL_PASS = "trivial_pass"
+    TRIVIAL_PASS = "trivial_pass"  # nosec B105 - enum state, not a credential
     REWRITE_ONLY = "rewrite_only"
     INDEX_ADVISORY = "index_advisory"
 
 
 class AuditStatus(StrEnum):
     REJECTED = "rejected"
-    TRIVIAL_PASS = "trivial_pass"
+    TRIVIAL_PASS = "trivial_pass"  # nosec B105 - enum state, not a credential
     ACCEPTED = "accepted"
     PARTIAL_IMPROVEMENT = "partial_improvement"
     NO_IMPROVEMENT_FOUND = "no_improvement_found"
