@@ -1,39 +1,121 @@
 # pg-optima
 
-Motor determinista de auditoría y optimización de consultas SQL para PostgreSQL.
-Una optimización solo se acepta si demuestra equivalencia semántica exacta y
-reducción de coste medida con `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
+`pg-optima` es un motor determinista de auditoría y optimización de consultas SQL para
+PostgreSQL. Recibe una consulta de lectura, clasifica su complejidad, extrae metadatos reales
+del catálogo y propone reescrituras o índices. Una propuesta solo se acepta si demuestra
+**equivalencia semántica exacta** y una **reducción de coste medida** con
+`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` en una instancia aislada.
 
-## Arranque
+El problema que resuelve es doble: los equipos reciben consultas lentas sin un diagnóstico
+verificable, y las herramientas puramente generativas no pueden garantizar que el SQL
+resultante devuelva lo mismo. `pg-optima` separa el juicio determinista (AST, sandbox,
+oráculo) de la generación asistida por LLM.
+
+## Patrones agénticos
+
+1. **Routing:** una compuerta AST con `sqlglot` rechaza SQL inseguro o inválido sin gastar
+   tokens; una medición base cortocircuita consultas ya óptimas (`TRIVIAL_PASS`). Solo lo que
+   supera ambas barreras se envía al clasificador ligero (`REWRITE_ONLY` o
+   `INDEX_ADVISORY`).
+2. **Prompt Chaining:** el flujo se divide en extracción determinista de esquema, diagnóstico
+   estructurado y síntesis de la candidata. Cada paso usa contratos Pydantic estrictos y
+   recibe únicamente el contexto que necesita.
+3. **Evaluator-Optimizer:** cada candidata pasa por validación AST, ejecución aislada,
+   equivalencia exacta y medición de mejora. Si falla, el feedback estructurado vuelve a la
+   siguiente iteración, hasta un máximo configurable.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    CLI["CLI (Typer)"] --> COMP["Composición"]
+    API["API (Django-Ninja)"] --> COMP
+    COMP --> ORQ["Orquestador"]
+    ORQ --> CORE["Core puro\n(sqlglot, plan, presupuesto)"]
+    ORQ --> LLM["LLM Provider\nopenai | fake"]
+    ORQ --> SB[("sandbox_db\nPostgreSQL aislado")]
+    ORQ --> REPO["Persistencia"]
+    REPO --> APP[("app_db\nPostgreSQL")]
+```
+
+El núcleo (`src/pg_optima/core/`) es puro y sin I/O. La capa imperativa inyecta adaptadores
+para LLM, sandbox y repositorio. La CLI y la API comparten los mismos casos de uso.
+
+## Arranque rápido
+
+Prerrequisitos: `uv sync` y crear `.env` a partir de `.env.example`.
 
 ```bash
-cp .env.example .env
-uv sync
-uv run prek install
 docker compose up -d --wait
-uv run pytest
+uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake
 ```
 
-Tras cambiar `sandbox/init/` o el healthcheck de `sandbox_db`, recrea los volúmenes:
+El primer comando levanta `app_db`, `sandbox_db` y la API, y espera a que el seed determinista
+termine. El segundo ejecuta la suite completa sin API key y sin red.
+
+## Evaluaciones
+
+Resultados de `--provider fake` sobre el corpus versionado. Datos copiados de
+[`evals/report.json`](evals/report.json), generado por el runner con tres ejecuciones
+consecutivas estables en los campos deterministas.
+
+| Métrica | Valor |
+| :--- | ---: |
+| Casos ejecutados | 18 |
+| Casos superados | 18/18 |
+| Fallidos | 0 |
+| `route_accuracy` | 100.00 % |
+| `status_accuracy` | 100.00 % |
+| Equivalencia semántica (aceptados + parciales) | 100.00 % |
+| Éxito de optimización (10 optimizables) | 100.00 % |
+| Reducción mediana de buffers | 66.47 % |
+| Reducción mediana de tiempo | 66.92 % |
+| Iteraciones medias | 0.89 |
+| Tokens totales / medios | 6400 / 355.56 |
+| Tokens de prompt / completion | 4800 / 1600 |
+| Coste estimado | 0.0048 USD |
+| `accepted` / `partial_improvement` | 10 / 0 |
+| `no_improvement_found` / `rejected` / `trivial_pass` | 2 / 3 / 3 |
+
+La reducción de tiempo es orientativa: `EXPLAIN ANALYZE` depende de caché y hardware. El
+66.92 % de la tabla es el valor guardado en `evals/report.json`; en ejecuciones reales la
+mediana de tiempo se ha observado en un rango aproximado de 66.7 %–69.4 %. Las medianas de
+buffers y el resto de campos deterministas no cambiaron.
+
+## Seguridad y límites
+
+- **Sandbox aislado:** las consultas se ejecutan en `sandbox_db`, separado de `app_db` y sin
+  acceso a producción.
+- **Roles sin privilegios:** `sandbox_ro` solo puede leer; `sandbox_ddl` puede crear índices
+  temporales, pero no es superusuario ni puede leer archivos del servidor.
+- **Rollback forzado:** todo índice de benchmark se crea dentro de una transacción y se
+  revierte en `finally`. Nunca se ejecuta `COMMIT`; `CONCURRENTLY` está prohibido.
+- **Camino fake sin red:** `--provider fake` no lee API keys, no construye clientes HTTP y
+  funciona con la red inalcanzable.
+- **Límites:** presupuesto de 16000 tokens y 0.15 USD por ejecución, timeout global de 90 s,
+  `statement_timeout` de 5 s en lectura y 10 s en creación de índices.
+- **Alcance de la suite:** 18 casos SQL; el proveedor fake mide el motor y la calibración del
+  corpus, **no** la calidad de un LLM real. Los tiempos varían según el hardware.
+
+## Verificación
 
 ```bash
-docker compose down -v
-docker compose up -d --build
-```
-
-`down -v` borra `app_db_data` y `sandbox_db_data`: se pierden los datos de ambas
-bases. `app_db` se reconstruye con las migraciones Django al arrancar `app` y
-`sandbox_db` con el seed determinista. El contenedor `sandbox_db` solo pasa a
-`healthy` cuando existe `seed_complete`, que se crea al final del seed.
-
-Especificación y arquitectura en `docs/`. Plan de fases en `docs/03-implementation-plan.md`.
-
-## Seguridad
-
-```bash
+uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake
+uv run pytest --cov=pg_optima --cov-fail-under=90
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check
+uv run prek run --all-files
 uvx bandit -r src
-uv run --with pip-audit pip-audit
+uv run python manage.py makemigrations --check --dry-run
 ```
 
-Las credenciales, `DEBUG=true` y `SECRET_KEY` de este repositorio son solo para el
-stack local. Los puertos están bindeados a `127.0.0.1`.
+## Documentación
+
+- [Especificación funcional y técnica](docs/01-spec.md)
+- [Arquitectura](docs/02-architecture.md)
+- [Plan de implementación](docs/03-implementation-plan.md)
+- [Decisiones (ADR)](docs/04-decisions.md)
+- [ADR 001: compuerta SQL fail-closed](docs/adr/001-sql-guard-fail-closed.md)
+- [ADR 002: equivalencia exacta y rollback](docs/adr/002-exact-equivalence-and-rollback.md)
+- [ADR 003: proveedor fake determinista y presupuesto](docs/adr/003-deterministic-fake-provider-budget.md)

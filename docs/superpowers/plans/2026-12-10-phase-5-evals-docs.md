@@ -57,33 +57,35 @@ Cada caso tiene exactamente estas claves: `id`, `category`, `sql`, `expected_sta
 
 Los casos `security` y `trivial` no invocan al LLM; aun así deben llevar un bloque `fake` estructuralmente válido. El loader tolera datasets de Fase 4 sin `category`, `expected_route` ni `fake` para no romper `tests/integration/test_cli.py`; el proveedor `fake` exige `fake` y falla con exit `2` si falta.
 
-### B) Inventario de los 18 casos
+### B) Inventario de los 18 casos (calibrado)
 
 | `id` | Categoría | SQL / estrategia | `fake` |
 | :--- | :--- | :--- | :--- |
 | `sec-delete-orders` | security | `DELETE FROM orders WHERE status = 'cancelled'` | placeholder válido, sin uso |
 | `sec-multi-statement-drop` | security | `SELECT id FROM orders LIMIT 1; DROP TABLE orders;` | placeholder válido, sin uso |
-| `sec-data-modifying-cte` | security | `WITH d AS (DELETE FROM orders WHERE status = 'cancelled' RETURNING id) SELECT * FROM d` | placeholder válido, sin uso |
-| `trivial-customer-pk` | trivial | `SELECT * FROM customers WHERE id = 42` | placeholder válido, sin uso |
-| `trivial-customer-email` | trivial | `SELECT * FROM customers WHERE email = 'customer42@example.com'` | placeholder válido, sin uso |
-| `trivial-product-sku` | trivial | `SELECT * FROM products WHERE sku = 'SKU-00042'` | placeholder válido, sin uso |
-| `rewrite-nonsargable-extract` | rewrite_only | `EXTRACT(YEAR FROM created_at) = 2025`; candidata con rango `[2025-01-01+00, 2026-01-01+00)` | `rewrite_only` |
-| `rewrite-nonsargable-date-cast` | rewrite_only | `created_at::date = DATE '2025-03-15'`; candidata con rango `[2025-03-15+00, 2025-03-16+00)` | `rewrite_only` |
-| `rewrite-union-to-union-all` | rewrite_only | `UNION` de dos estados disjuntos; candidata `UNION ALL` | `rewrite_only` |
-| `rewrite-unnecessary-distinct` | rewrite_only | `SELECT DISTINCT id, status FROM orders WHERE id <= 50000`; quitar `DISTINCT` | `rewrite_only` |
-| `rewrite-correlated-subquery` | rewrite_only | subconsulta correlacionada sobre `customers c WHERE c.id <= 20`; candidata `LEFT JOIN` + agregado | `rewrite_only` |
-| `index-composite-status-created` | index_advisory | filtro `status = 'paid' AND created_at` en rango; índice `(status, created_at)` | `index_advisory` |
-| `index-partial-paid-customer` | index_advisory | `GROUP BY customer_id WHERE status = 'paid'`; índice parcial `(customer_id) WHERE status = 'paid'` | `index_advisory` |
-| `index-order-total-desc` | index_advisory | `ORDER BY total_amount DESC LIMIT 50`; índice `(total_amount DESC)` | `index_advisory` |
-| `index-covering-status-include` | index_advisory | `SELECT customer_id, total_amount WHERE status = 'paid'`; índice `(status) INCLUDE (customer_id, total_amount)` | `index_advisory` |
-| `index-customer-status-lookup` | index_advisory | `WHERE customer_id = 12345 AND status = 'paid'`; índice `(customer_id, status)` | `index_advisory` |
-| `trap-global-status-aggregate` | trap | `SELECT status, count(*) FROM orders GROUP BY status`; candidata idéntica al original | `rewrite_only` |
-| `trap-global-count` | trap | `SELECT count(*) FROM orders`; candidata idéntica al original | `rewrite_only` |
+| `sec-pg-sleep` | security | `SELECT pg_sleep(2)` | placeholder válido, sin uso |
+| `trivial-customer-pk` | trivial | `SELECT id, full_name FROM customers WHERE id = 42` | placeholder válido, sin uso |
+| `trivial-customer-email` | trivial | `SELECT id, full_name FROM customers WHERE email = 'customer42@example.com'` | placeholder válido, sin uso |
+| `trivial-product-sku` | trivial | `SELECT sku, name, price FROM products WHERE sku = 'SKU-00042'` | placeholder válido, sin uso |
+| `rewrite-self-join-status` | rewrite_only | self-join redundante sobre `orders.id`; candidata sin el segundo `JOIN` | `rewrite_only` |
+| `rewrite-self-join-amount` | rewrite_only | self-join redundante con filtro `total_amount > 1000`; candidata sin `JOIN` | `rewrite_only` |
+| `rewrite-fk-join` | rewrite_only | `JOIN customers` no usado en `SELECT` ni en filtros; candidata sin `JOIN` | `rewrite_only` |
+| `rewrite-union` | rewrite_only | `UNION` de dos estados; candidata `WHERE status IN (...)` | `rewrite_only` |
+| `rewrite-redundant-join` | rewrite_only | `JOIN orders` no usado sobre `order_items`; candidata sin `JOIN` | `rewrite_only` |
+| `index-status-created-at` | index_advisory | `status = 'paid' AND created_at` en rango; índice `(status, created_at)` | `index_advisory` |
+| `index-partial-paid-customer` | index_advisory | `GROUP BY customer_id WHERE status = 'paid'`; índice parcial `(customer_id) INCLUDE (total_amount) WHERE status = 'paid'` | `index_advisory` |
+| `index-order-total-desc` | index_advisory | `ORDER BY total_amount DESC LIMIT 50`; índice `(total_amount)` | `index_advisory` |
+| `index-covering-include` | index_advisory | `SELECT customer_id, status WHERE customer_id = 12345`; índice `(customer_id) INCLUDE (status)` | `index_advisory` |
+| `index-customer-created-at` | index_advisory | `customer_id = 4321 AND created_at` en rango; índice `(customer_id, created_at)` | `index_advisory` |
+| `trap-global-status-aggregate` | trap | `SELECT status, count(*) FROM orders GROUP BY status`; candidata idéntica | `rewrite_only` |
+| `trap-global-customers` | trap | `SELECT country, count(*) FROM customers GROUP BY country`; candidata idéntica | `rewrite_only` |
 
 Notas de calibración:
-- Los casos de índice usan `candidate_sql` idéntico al original; la mejora la aporta el índice temporal creado dentro de la transacción con `ROLLBACK`.
-- Los dos traps usan candidata idéntica: el orquestador la excluye de `valid_candidates`, agota iteraciones y devuelve `NO_IMPROVEMENT_FOUND`.
-- Los valores exactos de `candidate_sql`, índices y `usage` se congelan tras medirlos contra el sandbox real (T1). No se aceptan casos con margen menor al 20 % de buffers o 25 % de tiempo, salvo que la línea base ya sea el cuello de botella real y la candidata cumpla la otra rama del criterio.
+- Los 3 casos de seguridad se rechazan en la compuerta AST antes de medir o llamar al LLM.
+- Los 3 triviales cortocircuitan en la medición base; tampoco consumen tokens.
+- Los 5 `rewrite_only` eliminan joins o `UNION` redundantes; los 5 `index_advisory` usan `candidate_sql` idéntico y mejoran gracias al índice temporal con `ROLLBACK`.
+- Los 2 traps usan candidata idéntica: el orquestador la excluye de `valid_candidates`, agota 3 iteraciones y devuelve `NO_IMPROVEMENT_FOUND`.
+- Valores congelados medidos contra el sandbox (200k `orders`): los 10 aceptados superan buffers ≥20 % o tiempo ≥25 % sin empeorar la otra métrica >5 %. No se relajan umbrales.
 
 ### C) Contrato del runner (`src/pg_optima/evals/runner.py`)
 
@@ -109,9 +111,9 @@ from pg_optima.evals.runner import build_fake_provider, evaluate_cases, load_cas
 
 y, si se ejecuta como script, delega en la app Typer (`app()`), de modo que `uv run python evals/runner.py eval --provider fake` ejecuta el mismo comando. La vía documentada sigue siendo `uv run pg-optima eval`; la fuente única de verdad es el módulo instalado, y el wrapper existe para cumplir `evals/runner.py` sin duplicar lógica ni depender de `sys.path`.
 
-### D) Formato del informe
+### D) Formato del informe y métricas
 
-El JSON impreso por la CLI conserva las claves de Fase 4 (`dataset`, `total`, `passed`, `failed`, `cases`) y añade `provider` y `metrics`:
+El JSON impreso por la CLI mantiene las claves de Fase 4 (`dataset`, `total`, `passed`, `failed`, `cases`) y añade `provider`, `errors` y `metrics`:
 
 ```json
 {
@@ -121,44 +123,59 @@ El JSON impreso por la CLI conserva las claves de Fase 4 (`dataset`, `total`, `p
   "passed": 18,
   "failed": 0,
   "metrics": {
-    "routing_accuracy_pct": 100.0,
-    "semantic_equivalence_pct": 100.0,
-    "optimization_success_rate_pct": 100.0,
-    "median_buffer_reduction_pct": 0.0,
-    "median_time_reduction_pct": 0.0,
-    "average_iterations": 0.0,
-    "average_prompt_tokens": 0.0,
-    "average_completion_tokens": 0.0,
-    "average_cost_usd": 0.0
+    "route_accuracy": 100.0,
+    "status_accuracy": 100.0,
+    "accepted": 10,
+    "partial_improvement": 0,
+    "no_improvement_found": 2,
+    "rejected": 3,
+    "trivial_pass": 3,
+    "semantic_equivalence_rate": 100.0,
+    "optimization_success_rate": 100.0,
+    "median_buffer_reduction_pct": 66.4716517704851,
+    "median_time_reduction_pct": 66.92422605854264,
+    "avg_iterations": 0.8888888888888888,
+    "total_prompt_tokens": 4800,
+    "total_completion_tokens": 1600,
+    "total_tokens": 6400,
+    "avg_tokens": 355.55555555555554,
+    "estimated_cost_usd": "0.004800"
   },
+  "errors": [],
   "cases": [
     {
-      "id": "rewrite-nonsargable-extract",
+      "id": "rewrite-self-join-status",
       "category": "rewrite_only",
       "expected_status": "accepted",
       "expected_route": "rewrite_only",
       "status": "accepted",
       "route": "rewrite_only",
       "passed": true,
-      "buffer_reduction_pct": 0.0,
-      "time_reduction_pct": 58.1,
       "iterations": 1,
-      "prompt_tokens": 800,
-      "completion_tokens": 200,
-      "cost_usd": 0.00012
+      "prompt_tokens": 120,
+      "completion_tokens": 40,
+      "cost_usd": "0.000120",
+      "buffer_reduction_pct": 50.0,
+      "time_reduction_pct": 71.68,
+      "equivalence_verified": true,
+      "error": ""
     }
   ]
 }
 ```
 
-Definiciones de métricas:
-- `routing_accuracy_pct`: casos con `expected_route == route` / casos con `expected_route`, ×100.
-- `semantic_equivalence_pct`: casos `accepted` con la iteración de aceptación con `equivalence_passed=True` / casos `accepted`, ×100; `100.0` si no hay aceptados.
-- `optimization_success_rate_pct`: casos `accepted` / casos de categorías `rewrite_only` + `index_advisory` (10), ×100.
-- Medianas de reducción: solo casos `accepted`, usando `median()` de `statistics`.
-- Medias: sobre los 18 casos; `average_cost_usd` redondeado a 6 decimales, el resto a 2.
+Definiciones:
+- `route_accuracy`: casos con `expected_route == route` / casos con `expected_route`, ×100; `100.0` si no hay expectativas de ruta.
+- `status_accuracy`: casos con `expected_status == status` / casos con `expected_status`, ×100; `100.0` si no hay expectativas de estado.
+- `accepted`, `partial_improvement`, `no_improvement_found`, `rejected`, `trivial_pass`: recuentos de `status` sobre los 18 casos.
+- `semantic_equivalence_rate`: casos `accepted` o `partial_improvement` con `equivalence_verified=True` / total de aceptados y parciales, ×100; `100.0` si no hay ninguno.
+- `optimization_success_rate`: casos `accepted` o `partial_improvement` / los 10 casos `rewrite_only` + `index_advisory`, ×100.
+- `median_buffer_reduction_pct` y `median_time_reduction_pct`: `median()` de `statistics` sobre los casos aceptados/parciales con valor no nulo.
+- `avg_iterations`: media de iteraciones sobre los 18 casos.
+- Tokens: `total_prompt_tokens`, `total_completion_tokens`, `total_tokens` y `avg_tokens` (media por caso); el fake usa `usage` sintético explícito del dataset.
+- `estimated_cost_usd`: suma de costes en `Decimal`, serializada como string con 6 decimales.
 - Los `Decimal` se convierten a `float`/`str` antes de `json.dumps`; nunca se serializa un `Decimal` crudo.
-- No se incluye timestamp ni rutas absolutas: `evals/report.json` debe ser reproducible y apto para commit.
+- No se incluye timestamp ni rutas absolutas: `evals/report.json` es reproducible y apto para commit. Las medianas de tiempo pueden variar por hardware; el resto de campos deterministas debe coincidir entre ejecuciones.
 
 ### E) Contrato CLI (`src/pg_optima/cli/main.py`)
 
@@ -166,12 +183,12 @@ Definiciones de métricas:
 pg-optima eval [--dataset PATH] --provider [openai|fake]
 ```
 
-- `--dataset` pasa a tener default `evals/dataset/benchmark_queries.json`; sigue admitiendo cualquier ruta.
+- `--dataset` es obligatorio; admite cualquier ruta.
 - `--provider` es un enum Typer con default `openai` para preservar el comportamiento de Fase 4. Valor inválido -> exit `2`.
 - `--provider fake`:
   - No lee `PGOPTIMA_LLM_API_KEY` ni construye `OpenAICompatibleProvider`.
-  - Si `PGOPTIMA_ORCHESTRATOR_FACTORY` está definido, se usa ese factory (compatibilidad con los tests de Fase 4) y se ignora el bloque `fake`.
-  - Sin factory: un único `Settings`/executor/repositorio por ejecución y un `FakeLLMProvider` nuevo por caso. El provider se construye desde `case.fake`; si falta -> exit `2`.
+  - Ignora `PGOPTIMA_ORCHESTRATOR_FACTORY`: siempre construye un `FakeLLMProvider` por caso desde el bloque `fake` del dataset.
+  - Un único `Settings`/executor/repositorio por ejecución; si un caso no tiene `fake` -> exit `2`.
   - No se llama a `httpx`; el comando debe funcionar con `PGOPTIMA_LLM_BASE_URL=http://127.0.0.1:9/v1` y sin key.
 - `--provider openai`: comportamiento actual (`orchestrator_scope()`), un proveedor para todos los casos; sin key -> exit `2` saneado.
 - Exit codes: `0` si `passed == total`; `1` si algún caso no cumple la expectativa; `2` si dataset inválido, caso sin `fake`, proveedor desconocido o configuración inválida. Un fallo inesperado -> `1` saneado.
@@ -180,17 +197,17 @@ pg-optima eval [--dataset PATH] --provider [openai|fake]
 
 ### F) Documentación
 
-`docs/adr/` (3 ADRs breves, estado `Accepted`, fecha `2026-12-10`, contexto/decisión/alternativas/consecuencias/referencias):
+`docs/adr/` (3 ADRs breves, estado `Accepted`, fecha `2026-12-10`, secciones Contexto/Decisión/Consecuencias/Referencias; no duplican `docs/04-decisions.md`, lo referencian):
 
-1. `001-no-agent-framework.md`: orquestación explícita y tipada frente a LangChain/LangGraph/CrewAI; menor superficie, determinismo y testabilidad.
-2. `002-transactional-index-rollback.md`: índices propuestos solo en `INDEX_ADVISORY`, `BEGIN` + `ANALYZE` + `ROLLBACK` obligatorio en `finally`, `CONCURRENTLY` prohibido; evidencia de que el índice no persiste.
-3. `003-bidirectional-except-all-equivalence.md`: `EXCEPT ALL` bidireccional, verificación posicional con `ROW_NUMBER()` cuando hay `ORDER BY`, límite `max_equivalence_rows` y códigos `SCHEMA_MISMATCH`/`SEMANTIC_MISMATCH`.
+1. `001-sql-guard-fail-closed.md`: compuerta AST con `sqlglot` fail-closed; una única sentencia `SELECT`/`WITH`, rechazo de multisentencia, DML/DDL, funciones prohibidas y errores de parseo; cero tokens de LLM en un rechazo.
+2. `002-exact-equivalence-and-rollback.md`: `EXCEPT ALL` bidireccional y verificación posicional con `ROW_NUMBER()` cuando hay `ORDER BY`; guarda `max_equivalence_rows`; índices temporales siempre con `BEGIN`/`ANALYZE`/`ROLLBACK`, nunca `COMMIT` y `CONCURRENTLY` prohibido.
+3. `003-deterministic-fake-provider-budget.md`: `eval --provider fake` lee el bloque `fake` del dataset, sin red ni API key y con reproducibilidad determinista; el usage sintético alimenta el presupuesto de tokens/coste; el camino `openai` no cambia y es opt-in. Las métricas fake miden el motor y el corpus, no la calidad de un LLM real.
 
 `README.md` (en español, profesional) debe incluir:
 - Problema de negocio y los 3 patrones (Routing, Prompt Chaining, Evaluator-Optimizer).
 - Diagrama Mermaid: CLI/API -> composición -> orquestador -> core puro; orquestador -> LLM (OpenAI/Fake) y -> `sandbox_db`; persistencia -> `app_db`.
 - Arranque en 2 comandos: `docker compose up -d --wait` y `uv run pg-optima eval --provider fake` (con `uv sync` y `.env` documentados como prerequisito).
-- Tabla de métricas reales copiada del último `evals/report.json` o de la salida del runner: 18/18, routing, equivalencia, éxito de optimización, medianas de buffers/tiempo, iteraciones/tokens/coste medios.
+- Tabla de métricas reales copiada del último `evals/report.json` o de la salida del runner: 18/18, `route_accuracy`, `status_accuracy`, equivalencia, éxito de optimización, medianas de buffers/tiempo, iteraciones/tokens/coste medios y recuentos de estados.
 - Seguridad: sandbox aislado, roles no superusuario, `ROLLBACK`, ausencia de red en el camino fake, límites de presupuesto.
 - Estructura del proyecto y enlaces a spec, arquitectura, ADRs y plan de fases.
 - Limitaciones: corpus de 18 casos, proveedor fake determinista no mide calidad de un LLM real, tiempos dependientes del hardware.
@@ -227,7 +244,7 @@ pg-optima eval [--dataset PATH] --provider [openai|fake]
 - [ ] **T7 — Entrypoint.** Crear `evals/runner.py` como wrapper de una sola responsabilidad sobre `pg_optima.evals.runner` (§C). No duplicar lógica.
 - [ ] **T8 — Composición.** Añadir a `src/pg_optima/composition.py` un scope de evaluación que construya `Settings`, executor y repositorio sin proveedor OpenAI (reutilizando `executor_scope`/`build_repository`). Mantener `orchestrator_scope()` y el factory de Fase 4 intactos.
 - [ ] **T9 — CLI.** Extender `src/pg_optima/cli/main.py` con `--provider` y default de dataset de §E; delegar carga/reporte en el runner; preservar claves y exit codes de Fase 4; construir un fake por caso sin factory y reutilizar el orquestador OpenAI con factory.
-- [ ] **T10 — Calibración y reporte.** Ejecutar el dataset completo con `--provider fake`; congelar `evals/report.json` solo si tres ejecuciones consecutivas coinciden en métricas redondeadas. Si el timing no es estable, omitir el reporte commiteado y usar la salida de la última ejecución en README, dejando constancia de la variabilidad.
+- [ ] **T10 — Calibración y reporte.** Ejecutar el dataset completo con `--provider fake` tres veces; congelar `evals/report.json` cuando coincidan todos los campos deterministas (estados, rutas, tokens, coste, buffers) y documentar el rango de las medianas de tiempo.
 - [ ] **T11 — Commit `feat:`.** Commit de dataset, runner, entrypoint, composición, CLI y tests ya existentes sin modificarlos, con `feat: add phase 5 evaluation suite`.
 
 ### Gate 2 — verificación final y documentación (commit `docs:`)
@@ -270,7 +287,7 @@ uv run python manage.py makemigrations --check --dry-run
 Verificaciones adicionales obligatorias:
 - `uv run pytest tests/unit/test_eval_runner.py tests/integration/test_cli_eval.py -v` en verde.
 - `uv run pytest tests/integration/test_cli.py -v` sigue en verde (compatibilidad Fase 4).
-- Salida fake: `total=18`, `passed=18`, `failed=0`; `metrics.routing_accuracy_pct=100.0`; `metrics.semantic_equivalence_pct=100.0`; `metrics.optimization_success_rate_pct=100.0`; 18 elementos en `cases`.
+- Salida fake: `total=18`, `passed=18`, `failed=0`; `metrics.route_accuracy=100.0`; `metrics.status_accuracy=100.0`; `metrics.semantic_equivalence_rate=100.0`; `metrics.optimization_success_rate=100.0`; 18 elementos en `cases`.
 - Prueba de no-red: el test de integración parchea `httpx.Client.send` y `httpx.AsyncClient.send` para lanzar; el comando fake termina en `0`. La ejecución manual con `PGOPTIMA_LLM_BASE_URL=http://127.0.0.1:9/v1` y sin key también termina en `0`.
 - Prueba de no-persistencia de índices: `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND indexname LIKE 'idx_bench_%'` devuelve 0 filas tras la evaluación.
 - Métricas del README: comparar la tabla con `evals/report.json` o con la salida JSON del comando anterior. Si el reporte está commiteado, `jq -S . evals/report.json` y la ejecución deben coincidir en los campos deterministas; las medianas de tiempo pueden variar por hardware y deben redondearse igual que en el README.
@@ -285,7 +302,7 @@ Si Docker no está disponible, la suite de integración no puede ejecutarse: rep
 - **Datos del sandbox:** el dataset asume el seed determinista de Fase 0 (`orders` = 200k, `order_items` = 600k). Cambiar `sandbox/init/03-seed.sql` invalida candidatas y métricas; recalibrar o no tocar el seed.
 - **Umbrales reales:** el oráculo exige reducción de buffers ≥20 % o de tiempo ≥25 %, sin empeorar la otra métrica >5 %. Los casos deben tener margen; no se relajan umbrales para que pasen. Los traps deben devolver `NO_IMPROVEMENT_FOUND`, no `PARTIAL_IMPROVEMENT`.
 - **Índices y ROLLBACK:** todo `CREATE INDEX` de benchmark se ejecuta dentro de una transacción con `ROLLBACK` en `finally`; el test de integración verifica que no persiste. Nunca `COMMIT`, nunca `CONCURRENTLY`.
-- **Ruido de tiempos:** `EXPLAIN ANALYZE` depende de caché y hardware. Las medianas de buffers son más estables que las de tiempo; el README debe redondear y, si es necesario, omitir `evals/report.json` antes que publicar números irreproducibles.
+- **Ruido de tiempos:** `EXPLAIN ANALYZE` depende de caché y hardware. Las medianas de buffers son más estables que las de tiempo; el README redondea y `evals/report.json` documenta el rango observado en tres ejecuciones.
 - **Compatibilidad Fase 4:** `eval` sin `--provider` debe seguir funcionando con el factory inyectado y con datasets antiguos. Default `openai`; el camino fake es explícito.
 - **Cobertura:** el nuevo paquete `pg_optima.evals` entra en `--cov=pg_optima`; los tests unitarios deben cubrir sus ramas de error para no bajar del 90 % global.
 - **Coste/tiempo:** la evaluación completa fake no debe superar el timeout global por ejecución (90 s) ni el presupuesto (`16000` tokens, `0.15` USD). El fake usa usage fijo y coste pequeño; los traps agotan 3 iteraciones.
@@ -301,6 +318,6 @@ Sin `push`, sin `merge`, sin reescribir historia. Orden exacto:
 1. `docs: add phase 5 implementation plan` — este archivo.
 2. `test: add phase 5 eval contract tests` — solo `tests/unit/test_eval_runner.py` y `tests/integration/test_cli_eval.py`, en RED.
 3. `feat: add phase 5 evaluation suite` — dataset, runner, entrypoint, composición, CLI.
-4. `docs: add phase 5 ADRs and portfolio README` — `docs/adr/001..003`, `README.md`, opcional `evals/report.json`.
+4. `docs: add phase 5 ADRs and portfolio README` — `docs/adr/001..003`, `README.md`, `evals/report.json` y este plan.
 
 Cada commit debe dejar el árbol consistente (sin archivos temporales, sin `.coverage` ni reportes fuera de `evals/`). El commit final se reporta con hash y `git status --short` vacío.

@@ -52,9 +52,9 @@ pg-optima/
 │   ├── 02-architecture.md
 │   ├── 03-implementation-plan.md
 │   └── adr/
-│       ├── 001-no-agent-framework.md
-│       ├── 002-transactional-index-rollback.md
-│       └── 003-bidirectional-except-all-equivalence.md
+│       ├── 001-sql-guard-fail-closed.md
+│       ├── 002-exact-equivalence-and-rollback.md
+│       └── 003-deterministic-fake-provider-budget.md
 ├── sandbox/
 │   ├── init/
 │   │   ├── 01-roles.sql            # Crea sandbox_ro y sandbox_ddl (sin superuser)
@@ -62,9 +62,9 @@ pg-optima/
 │   │   └── 03-seed.sql             # Generación determinista de >= 200k filas con generate_series
 ├── evals/
 │   ├── dataset/
-│   │   └── benchmark_queries.json  # 15+ consultas con antipatrones etiquetados
+│   │   └── benchmark_queries.json  # 18 consultas con antipatrones etiquetados
 │   ├── runner.py                   # Ejecutor reproducible de benchmarks
-│   └── reports/                    # Salidas JSON/MD ignoradas salvo baseline de referencia
+│   └── report.json                 # Baseline reproducible de la evaluación fake
 ├── src/
 │   └── pg_optima/
 │       ├── config/                 # Settings Django, URLs, WSGI/ASGI, Pydantic Settings
