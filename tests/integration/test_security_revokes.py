@@ -117,10 +117,7 @@ def test_ts_stat_execute_revoked(ro_conn, ddl_conn) -> None:
         _assert_execute_revoked(ro_conn, f"ts_stat({signature})", oid)
 
         if "weights" in signature:
-            sql = (
-                "SELECT ts_stat("
-                "'SELECT to_tsvector(''simple'', email) FROM customers', '{0.1}')"
-            )
+            sql = "SELECT ts_stat('SELECT to_tsvector(''simple'', email) FROM customers', '{0.1}')"
         else:
             sql = "SELECT ts_stat('SELECT to_tsvector(''simple'', email) FROM customers')"
 

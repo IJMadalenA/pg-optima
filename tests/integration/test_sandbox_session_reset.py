@@ -103,8 +103,7 @@ def test_measure_explain_does_not_leak_advisory_locks(executor, settings) -> Non
 
         with psycopg.connect(settings.sandbox_ddl_dsn, connect_timeout=2) as conn:
             row = conn.execute(
-                "SELECT count(*) FROM pg_locks"
-                " WHERE locktype = 'advisory' AND objid = 424242"
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 424242"
             ).fetchone()
         assert row is not None
         assert row[0] == 0

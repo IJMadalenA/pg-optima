@@ -486,9 +486,7 @@ def test_schema_qualified_index_is_policy_violation() -> None:
     index_sql = "CREATE INDEX idx_secret_orders_id ON secret.orders (id)"
 
     class IndexMetricsExecutor(FakeExecutor):
-        def measure_explain(
-            self, sql: str, proposed_indexes: Sequence[str] = ()
-        ) -> PlanMetrics:
+        def measure_explain(self, sql: str, proposed_indexes: Sequence[str] = ()) -> PlanMetrics:
             if proposed_indexes:
                 self.measure_calls.append((sql, tuple(proposed_indexes)))
                 return self.candidate
