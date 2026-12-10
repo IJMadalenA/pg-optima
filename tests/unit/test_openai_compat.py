@@ -14,7 +14,7 @@ from pydantic import SecretStr
 from pg_optima.config.env import Settings
 from pg_optima.core.contracts import RouteDecision, SchemaSnapshot
 from pg_optima.infra.llm.openai_compat import OpenAICompatibleProvider
-from pg_optima.infra.llm.pricing import UnknownModelError
+from pg_optima.infra.llm.pricing import UnknownModelError, calculate_cost_usd
 from pg_optima.infra.protocols import LLMProviderError
 
 SQL = "SELECT id FROM orders WHERE status = 'paid'"
@@ -250,3 +250,42 @@ def test_unknown_model_fails_before_any_http_request() -> None:
         provider.classify_route(SQL, EMPTY_SCHEMA)
 
     assert requests == []
+
+
+def test_retry_accumulates_usage_from_both_attempts() -> None:
+    requests: list[httpx.Request] = []
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(
+                200,
+                json=completion_body(
+                    "this is not json",
+                    prompt_tokens=10,
+                    completion_tokens=5,
+                ),
+            )
+        return httpx.Response(
+            200,
+            json=completion_body(
+                ROUTE_CONTENT,
+                prompt_tokens=12,
+                completion_tokens=7,
+            ),
+        )
+
+    provider = make_provider(handler, sleeps)
+
+    classification = provider.classify_route(SQL, EMPTY_SCHEMA)
+
+    assert classification.route is RouteDecision.REWRITE_ONLY
+    assert len(requests) == 2
+    usage = provider.last_usage
+    assert usage is not None
+    assert usage.prompt_tokens == 22
+    assert usage.completion_tokens == 12
+    assert usage.cost_usd == calculate_cost_usd("gpt-4o-mini", 10, 5) + calculate_cost_usd(
+        "gpt-4o-mini", 12, 7
+    )

@@ -339,3 +339,49 @@ def test_index_advisory_disabled_turns_index_candidate_into_policy_violation() -
     assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
     assert executor.equivalence_calls == []
     assert all(indexes == () for _, indexes in executor.measure_calls)
+
+
+def test_candidate_table_outside_original_tables_is_policy_violation() -> None:
+    original_sql = "SELECT id FROM orders"
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate("SELECT id FROM customers")],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert len(result.iterations) == 1
+    assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
+    assert executor.equivalence_calls == []
+
+
+def test_comment_only_candidate_is_not_partial_improvement() -> None:
+    original_sql = "SELECT id FROM orders"
+    noop_sql = "SELECT id FROM orders /* noop */"
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=90, time_ms=100.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate(noop_sql)],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert result.status == AuditStatus.NO_IMPROVEMENT_FOUND
+    assert result.best_candidate_sql == ""

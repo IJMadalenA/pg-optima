@@ -456,3 +456,87 @@ def test_nul_byte_rejected() -> None:
     assert result.ok is False
     assert result.failure_code is FailureCode.SYNTAX_ERROR
     assert "NUL" in result.detail
+
+
+def test_trailing_semicolon_followed_by_comment_is_accepted() -> None:
+    result = validate_input_sql("SELECT 1; -- nota")
+
+    assert result.ok is True
+    assert result.failure_code is None
+
+
+def test_parenthesized_select_root_is_unwrapped() -> None:
+    result = validate_input_sql("(SELECT id FROM orders)")
+
+    assert result.ok is True
+    assert result.failure_code is None
+    assert result.tables == ["orders"]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT setval('orders_id_seq', 1, false)",
+        "SELECT pg_catalog.setval('orders_id_seq', 1, false)",
+        "SELECT nextval('orders_id_seq')",
+        "SELECT pg_catalog.nextval('orders_id_seq')",
+        "SELECT pg_cancel_backend(123)",
+        "SELECT pg_terminate_backend(123)",
+        "SELECT set_config('work_mem', '4MB', false)",
+        "SELECT pg_catalog.set_config('work_mem', '4MB', false)",
+        "SELECT pg_advisory_lock(42)",
+        "SELECT pg_advisory_unlock(42)",
+        "SELECT pg_advisory_xact_lock(42)",
+        "SELECT pg_try_advisory_lock(42)",
+        "SELECT pg_try_advisory_xact_lock(42)",
+        "SELECT pg_catalog.pg_advisory_lock(42)",
+        "SELECT pg_read_binary_file('/etc/passwd')",
+        "SELECT pg_ls_dir('/tmp')",
+        "SELECT pg_stat_file('/tmp/x')",
+        "SELECT pg_sleep_for('1 second')",
+        "SELECT pg_sleep_until('2030-01-01')",
+        "SELECT pg_reload_conf()",
+        "SELECT pg_rotate_logfile()",
+        "SELECT dblink_connect('conn')",
+        "SELECT dblink_exec('conn', 'SELECT 1')",
+    ],
+)
+def test_extended_prohibited_functions_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT id FROM orders LIMIT 5",
+        "SELECT id FROM orders LIMIT ALL",
+        "SELECT id FROM orders LIMIT NULL",
+        "SELECT id FROM orders FETCH FIRST 5 ROWS ONLY",
+    ],
+)
+def test_limit_without_top_level_order_needs_order(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is True
+    assert result.has_top_level_order_by is False
+    assert result.has_limit_without_order is True
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT id FROM orders ORDER BY id LIMIT 5",
+        "SELECT id FROM orders ORDER BY id LIMIT ALL",
+        "SELECT id FROM orders ORDER BY id LIMIT NULL",
+        "SELECT id FROM orders ORDER BY id FETCH FIRST 5 ROWS ONLY",
+    ],
+)
+def test_limit_with_top_level_order_does_not_need_order(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is True
+    assert result.has_top_level_order_by is True
+    assert result.has_limit_without_order is False
