@@ -1,0 +1,9 @@
+CREATE ROLE sandbox_ro LOGIN PASSWORD 'sandbox_ro'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+CREATE ROLE sandbox_ddl LOGIN PASSWORD 'sandbox_ddl'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE;
+
+GRANT CONNECT ON DATABASE sandbox TO sandbox_ro, sandbox_ddl;
+GRANT USAGE ON SCHEMA public TO sandbox_ro, sandbox_ddl;
+GRANT CREATE ON SCHEMA public TO sandbox_ddl;
