@@ -334,3 +334,70 @@ def test_index_syntax_error_rejected() -> None:
 
     assert result.ok is False
     assert result.failure_code is FailureCode.SYNTAX_ERROR
+
+
+@pytest.mark.parametrize("sql", ["/*", "'", '"'])
+def test_tokenizer_errors_are_syntax_errors(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.SYNTAX_ERROR
+
+
+def test_index_tokenizer_error_is_syntax_error() -> None:
+    result = validate_proposed_indexes(["'"], {"t"}, RouteDecision.INDEX_ADVISORY)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.SYNTAX_ERROR
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM (SELECT * FROM t FOR UPDATE) x",
+        "WITH x AS (SELECT * FROM t FOR UPDATE) SELECT * FROM x",
+        "SELECT 1 UNION SELECT 2 FOR UPDATE",
+        "SELECT * FROM t WHERE x = (SELECT 1 FOR UPDATE)",
+    ],
+)
+def test_nested_row_locks_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM (SELECT * INTO new_table FROM t) x",
+        "WITH x AS (SELECT * INTO new_table FROM t) SELECT * FROM x",
+    ],
+)
+def test_nested_select_into_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+    assert "new_table" not in result.tables
+
+
+def test_subquery_alias_excluded_from_tables() -> None:
+    result = validate_input_sql("SELECT * FROM (SELECT * FROM orders) x")
+
+    assert result.ok is True
+    assert result.tables == ["orders"]
+
+
+@pytest.mark.parametrize(
+    "index",
+    [
+        "CREATE INDEX i ON t ((a + 1))",
+        "CREATE INDEX i ON t ((a || b))",
+    ],
+)
+def test_expression_indexes_without_functions_rejected(index: str) -> None:
+    result = validate_proposed_indexes([index], {"t"}, RouteDecision.INDEX_ADVISORY)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
