@@ -136,7 +136,11 @@ class OpenAICompatibleProvider:
         try:
             return self._post_once(model, body, response_model)
         except _RetryableError as exc:
+            self._last_usage = self._accumulated_usage
             raise LLMProviderError(exc.message) from exc
+        except LLMProviderError:
+            self._last_usage = self._accumulated_usage
+            raise
 
     def _post_once(
         self,
