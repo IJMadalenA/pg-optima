@@ -23,8 +23,6 @@ Compose.
 - Fase 1: la mediana de PlanMetrics es componente a componente (tiempo, buffers, filas); la selección de mejor parcial descarta candidatos con más buffers que la línea base o tiempo >5% peor, y conserva cualquier mejora positiva. [src/pg_optima/core/evaluator_rules.py]
 
 ## Notes
-- ...
-- New feature: feat: bootstrap pg-optima package with Django-ninja shell [manage.py]
 - New feature: feat: seed deterministic e-commerce sandbox schema [sandbox/init/01-roles.sql]
 - gotcha: el hook de OpenCode `tokless-rtk-v2` reescribe comandos shell (`uv run pytest` -> `uv run rtk pytest`, `uv run ruff check` -> `uv run rtk ruff check`). rtk 1.2.1 filtra salidas: con pytest en `-qq` (addopts -q + -q) imprime "Pytest: No tests collected" con EXIT=0 aunque 1 test pase.... [~/.config/opencode/plugins/tokless-rtk-v2.ts:18]
 - gotcha: django-ninja with INSTALLED_APPS=["ninja"] serves local swagger.html; without django.contrib.staticfiles + STATIC_URL + staticfiles_urlpatterns (DEBUG), /api/v1/ninja/*.css|js return 404 and the viewer renders blank. docs 200 alone is not proof. [src/pg_optima/config/settings.py]
@@ -33,6 +31,8 @@ Compose.
 - New feature: feat: implement evaluator rules, budget and prompts [src/pg_optima/core/budget.py]
 - Merge: merge: phase 1 functional core
 - gotcha: sql_guard depende de la forma del AST de sqlglot 30.40 (locks, INTO, concurrently, funciones schema-qualified). Al subir de versión mayor, repetir fuzz y los casos de bypass; no basta con que la suite pase. [src/pg_optima/core/sql_guard.py]
+- New feature: feat: gate sandbox healthcheck on seed completion marker [sandbox/init/03-seed.sql]
+- New feature: feat: add sandbox executor protocols and postgres adapter [src/pg_optima/infra/__init__.py]
 
 ## Key files
 - `pricing.py`
