@@ -99,7 +99,11 @@ def parse_single_statement(sql_text: str, *, context: str) -> exp.Expression:
         parsed = sqlglot.parse(sql_text, read="postgres")
     except sqlglot.errors.SqlglotError:
         raise SandboxRuntimeError(f"{context}: invalid SQL") from None
-    statements = [statement for statement in parsed if statement is not None]
+    statements = [
+        statement
+        for statement in parsed
+        if statement is not None and not isinstance(statement, exp.Semicolon)
+    ]
     if len(statements) != 1:
         raise SandboxRuntimeError(f"{context}: exactly one statement is required")
     statement = statements[0]
@@ -134,10 +138,12 @@ class PostgresSandboxExecutor:
     def ping(self, timeout_s: float = 1.0) -> bool:
         try:
             with self._ro_pool.connection(timeout=timeout_s) as connection:
-                row = connection.execute("SELECT 1").fetchone()
+                ro_row = connection.execute("SELECT 1").fetchone()
+            with self._ddl_pool.connection(timeout=timeout_s) as connection:
+                ddl_row = connection.execute("SELECT 1").fetchone()
         except Exception:
             return False
-        return row is not None
+        return ro_row is not None and ddl_row is not None
 
     def __enter__(self) -> "PostgresSandboxExecutor":
         return self
@@ -212,14 +218,18 @@ class PostgresSandboxExecutor:
                 with self._borrow(self._ddl_pool) as connection:
                     self._configure(connection, self._settings.sandbox_index_timeout_ms, ro=False)
                     self._apply_indexes(connection, proposed_indexes)
-                    return self._measure(connection, normalized)
+                    return self._measure(
+                        connection, normalized, self._settings.sandbox_statement_timeout_ms
+                    )
             except psycopg.Error as exc:
                 raise translate_psycopg_error(exc) from None
 
         try:
             with self._borrow(self._ro_pool) as connection:
                 self._configure(connection, self._settings.sandbox_statement_timeout_ms, ro=True)
-                return self._measure(connection, normalized)
+                return self._measure(
+                    connection, normalized, self._settings.sandbox_statement_timeout_ms
+                )
         except psycopg.Error as exc:
             raise translate_psycopg_error(exc) from None
 
@@ -264,10 +274,26 @@ class PostgresSandboxExecutor:
                 continue
             seen_tables.add(table.name)
             connection.execute(sql.SQL("ANALYZE {}").format(sql.Identifier(table.name)))
+        connection.execute("SET LOCAL ROLE sandbox_ro")
 
-    def _measure(self, connection: psycopg.Connection[Any], sql_text: str) -> PlanMetrics:
+    def _reset_session(self, connection: psycopg.Connection[Any], timeout_ms: int) -> None:
+        connection.execute("SELECT pg_advisory_unlock_all()")
+        connection.execute("RESET ALL")
+        connection.execute("SET LOCAL ROLE sandbox_ro")
+        connection.execute("SELECT set_config('statement_timeout', %s, true)", (str(timeout_ms),))
+        connection.execute("SELECT set_config('lock_timeout', %s, true)", (str(timeout_ms),))
+        connection.execute("SELECT set_config('search_path', 'pg_catalog, public', true)")
+
+    def _measure(
+        self,
+        connection: psycopg.Connection[Any],
+        sql_text: str,
+        timeout_ms: int | None = None,
+    ) -> PlanMetrics:
+        timeout = self._settings.sandbox_statement_timeout_ms if timeout_ms is None else timeout_ms
         runs: list[PlanMetrics] = []
         for attempt in range(4):
+            self._reset_session(connection, timeout)
             row = connection.execute(  # nosec B608 - SQL validated by sql_guard upstream
                 _validated_sql(f"{_EXPLAIN_PREFIX}{sql_text}")
             ).fetchone()
@@ -276,6 +302,7 @@ class PostgresSandboxExecutor:
             metrics = analyze_plan(row[0])
             if attempt > 0:
                 runs.append(metrics)
+        self._reset_session(connection, timeout)
         return median_metrics(runs)
 
     def _compare(
@@ -301,12 +328,6 @@ class PostgresSandboxExecutor:
             return EquivalenceResult(is_equivalent=False, warning="MAX_EQUIVALENCE_ROWS_EXCEEDED")
 
         guard = validate_input_sql(original)
-        if guard.has_limit_without_order:
-            return EquivalenceResult(
-                is_equivalent=original_count == candidate_count,
-                warning="NON_DETERMINISTIC_ORDER",
-            )
-
         missing, extra = self._diff(connection, _MULTISET_SQL, original, candidate)
         order_verified = False
         if missing == 0 and extra == 0 and preserve_order and guard.has_top_level_order_by:
@@ -328,6 +349,7 @@ class PostgresSandboxExecutor:
             missing_in_candidate=missing,
             extra_in_candidate=extra,
             order_verified=order_verified,
+            warning="NON_DETERMINISTIC_ORDER" if guard.has_limit_without_order else None,
         )
 
     def _require_matching_schema(

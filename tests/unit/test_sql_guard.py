@@ -456,3 +456,192 @@ def test_nul_byte_rejected() -> None:
     assert result.ok is False
     assert result.failure_code is FailureCode.SYNTAX_ERROR
     assert "NUL" in result.detail
+
+
+def test_trailing_semicolon_followed_by_comment_is_accepted() -> None:
+    result = validate_input_sql("SELECT 1; -- nota")
+
+    assert result.ok is True
+    assert result.failure_code is None
+
+
+def test_parenthesized_select_root_is_unwrapped() -> None:
+    result = validate_input_sql("(SELECT id FROM orders)")
+
+    assert result.ok is True
+    assert result.failure_code is None
+    assert result.tables == ["orders"]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT setval('orders_id_seq', 1, false)",
+        "SELECT pg_catalog.setval('orders_id_seq', 1, false)",
+        "SELECT nextval('orders_id_seq')",
+        "SELECT pg_catalog.nextval('orders_id_seq')",
+        "SELECT pg_cancel_backend(123)",
+        "SELECT pg_terminate_backend(123)",
+        "SELECT set_config('work_mem', '4MB', false)",
+        "SELECT pg_catalog.set_config('work_mem', '4MB', false)",
+        "SELECT pg_advisory_lock(42)",
+        "SELECT pg_advisory_unlock(42)",
+        "SELECT pg_advisory_xact_lock(42)",
+        "SELECT pg_try_advisory_lock(42)",
+        "SELECT pg_try_advisory_xact_lock(42)",
+        "SELECT pg_catalog.pg_advisory_lock(42)",
+        "SELECT pg_read_binary_file('/etc/passwd')",
+        "SELECT pg_ls_dir('/tmp')",
+        "SELECT pg_stat_file('/tmp/x')",
+        "SELECT pg_sleep_for('1 second')",
+        "SELECT pg_sleep_until('2030-01-01')",
+        "SELECT pg_reload_conf()",
+        "SELECT pg_rotate_logfile()",
+        "SELECT dblink_connect('conn')",
+        "SELECT dblink_exec('conn', 'SELECT 1')",
+    ],
+)
+def test_extended_prohibited_functions_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT id FROM orders LIMIT 5",
+        "SELECT id FROM orders LIMIT ALL",
+        "SELECT id FROM orders LIMIT NULL",
+        "SELECT id FROM orders FETCH FIRST 5 ROWS ONLY",
+    ],
+)
+def test_limit_without_top_level_order_needs_order(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is True
+    assert result.has_top_level_order_by is False
+    assert result.has_limit_without_order is True
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT id FROM orders ORDER BY id LIMIT 5",
+        "SELECT id FROM orders ORDER BY id LIMIT ALL",
+        "SELECT id FROM orders ORDER BY id LIMIT NULL",
+        "SELECT id FROM orders ORDER BY id FETCH FIRST 5 ROWS ONLY",
+    ],
+)
+def test_limit_with_top_level_order_does_not_need_order(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is True
+    assert result.has_top_level_order_by is True
+    assert result.has_limit_without_order is False
+
+
+def test_sibling_scope_cte_does_not_hide_real_table() -> None:
+    sql = (
+        "SELECT id FROM customers "
+        "UNION ALL "
+        "SELECT id FROM (WITH customers AS (SELECT 1 AS id) SELECT id FROM customers) AS x"
+    )
+    result = validate_input_sql(sql)
+
+    assert result.ok is True
+    assert result.tables == ["customers"]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT query_to_xml('SELECT set_config(''work_mem'',''1GB'',false)', true, false, '')",
+        "SELECT pg_catalog.query_to_xml('SELECT 1', true, false, '')",
+        "SELECT query_to_xml_and_xmlschema('SELECT 1', true, false, '')",
+        "SELECT pg_catalog.query_to_xml_and_xmlschema('SELECT 1', true, false, '')",
+        "SELECT query_to_xmlschema('SELECT 1', true, false, '')",
+        "SELECT table_to_xml('orders', true, false, '')",
+        "SELECT table_to_xml_and_xmlschema('orders', true, false, '')",
+        "SELECT table_to_xmlschema('orders', true, false, '')",
+        "SELECT cursor_to_xml('c', 10, true, false, '')",
+        "SELECT cursor_to_xmlschema('c', 10, true, false, '')",
+        "SELECT schema_to_xml('public', true, false, '')",
+        "SELECT schema_to_xml_and_xmlschema('public', true, false, '')",
+        "SELECT schema_to_xmlschema('public', true, false, '')",
+        "SELECT database_to_xml(true, false, '')",
+        "SELECT database_to_xml_and_xmlschema(true, false, '')",
+        "SELECT database_to_xmlschema(true, false, '')",
+    ],
+)
+def test_xml_executor_functions_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT pg_advisory_lock(42)",
+        "SELECT pg_advisory_lock_shared(42)",
+        "SELECT pg_advisory_unlock(42)",
+        "SELECT pg_advisory_unlock_shared(42)",
+        "SELECT pg_advisory_unlock_all()",
+        "SELECT pg_advisory_xact_lock(42)",
+        "SELECT pg_advisory_xact_lock_shared(42)",
+        "SELECT pg_try_advisory_lock(42)",
+        "SELECT pg_try_advisory_lock_shared(42)",
+        "SELECT pg_try_advisory_xact_lock(42)",
+        "SELECT pg_try_advisory_xact_lock_shared(42)",
+    ],
+)
+def test_all_advisory_lock_variants_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT ts_stat('SELECT to_tsvector(''simple'', ''hello'')')",
+        "SELECT pg_catalog.ts_stat('SELECT 1')",
+    ],
+)
+def test_ts_stat_function_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+def test_table_refs_normalize_schema_and_case() -> None:
+    bare = validate_input_sql("SELECT * FROM ORDERS")
+    assert [(ref.schema, ref.name) for ref in bare.table_refs] == [("public", "orders")]
+
+    qualified = validate_input_sql("SELECT * FROM PUBLIC.ORDERS")
+    assert [(ref.schema, ref.name) for ref in qualified.table_refs] == [("public", "orders")]
+
+    quoted = validate_input_sql('SELECT * FROM "Orders"')
+    assert [(ref.schema, ref.name) for ref in quoted.table_refs] == [("public", "Orders")]
+
+
+def test_index_table_identity_normalizes_unquoted_case() -> None:
+    ok = validate_proposed_indexes(
+        ["CREATE INDEX idx_orders_id ON ORDERS (id)"],
+        {"orders"},
+        RouteDecision.INDEX_ADVISORY,
+    )
+    assert ok.ok is True
+
+    secret = validate_proposed_indexes(
+        ["CREATE INDEX idx_secret_orders_id ON secret.orders (id)"],
+        {"orders"},
+        RouteDecision.INDEX_ADVISORY,
+    )
+    assert secret.ok is False
+    assert secret.failure_code is FailureCode.POLICY_VIOLATION

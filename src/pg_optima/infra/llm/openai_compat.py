@@ -37,6 +37,18 @@ class _RetryableError(Exception):
         self.message = message
 
 
+def _accumulate_usage(total: LLMUsage | None, usage: LLMUsage) -> LLMUsage:
+    if total is None:
+        return usage
+    return LLMUsage(
+        model=usage.model,
+        prompt_tokens=total.prompt_tokens + usage.prompt_tokens,
+        completion_tokens=total.completion_tokens + usage.completion_tokens,
+        latency_ms=total.latency_ms + usage.latency_ms,
+        cost_usd=total.cost_usd + usage.cost_usd,
+    )
+
+
 class OpenAICompatibleProvider:
     """LLMProvider backed by any OpenAI-compatible ``/chat/completions`` endpoint."""
 
@@ -52,6 +64,7 @@ class OpenAICompatibleProvider:
         self._owns_client = client is None
         self._client = client if client is not None else httpx.Client()
         self._last_usage: LLMUsage | None = None
+        self._accumulated_usage: LLMUsage | None = None
 
     @property
     def last_usage(self) -> LLMUsage | None:
@@ -101,6 +114,7 @@ class OpenAICompatibleProvider:
         response_model: type[_ModelT],
     ) -> _ModelT:
         self._last_usage = None
+        self._accumulated_usage = None
         get_price(model)
         body: dict[str, object] = {
             "model": model,
@@ -122,7 +136,11 @@ class OpenAICompatibleProvider:
         try:
             return self._post_once(model, body, response_model)
         except _RetryableError as exc:
+            self._last_usage = self._accumulated_usage
             raise LLMProviderError(exc.message) from exc
+        except LLMProviderError:
+            self._last_usage = self._accumulated_usage
+            raise
 
     def _post_once(
         self,
@@ -152,7 +170,6 @@ class OpenAICompatibleProvider:
 
         try:
             payload = response.json()
-            result = response_model.model_validate_json(payload["choices"][0]["message"]["content"])
             prompt_tokens = payload["usage"]["prompt_tokens"]
             completion_tokens = payload["usage"]["completion_tokens"]
             usage = LLMUsage(
@@ -164,8 +181,14 @@ class OpenAICompatibleProvider:
             )
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise _RetryableError(f"invalid llm response: {type(exc).__name__}") from exc
+        self._accumulated_usage = _accumulate_usage(self._accumulated_usage, usage)
 
-        self._last_usage = usage
+        try:
+            result = response_model.model_validate_json(payload["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise _RetryableError(f"invalid llm response: {type(exc).__name__}") from exc
+
+        self._last_usage = self._accumulated_usage
         return result
 
     def _headers(self) -> dict[str, str]:

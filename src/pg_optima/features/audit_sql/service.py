@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+import sqlglot
+from sqlglot.errors import SqlglotError
+
 from pg_optima.config.env import Settings
 from pg_optima.core.budget import BudgetTracker
 from pg_optima.core.contracts import (
@@ -110,12 +113,22 @@ class _RunTimeout(RuntimeError):
 def _ast_policy_failure(
     candidate: OptimizationCandidate,
     allowed_tables: list[str],
+    allowed_refs: set[tuple[str, str]],
     route: RouteDecision,
 ) -> tuple[FailureCode, str] | None:
     sql_guard = validate_input_sql(candidate.candidate_sql)
     if not sql_guard.ok:
         return sql_guard.failure_code or FailureCode.POLICY_VIOLATION, sql_guard.detail
-    index_guard = validate_proposed_indexes(candidate.proposed_indexes, set(allowed_tables), route)
+    candidate_refs = {(ref.schema, ref.name) for ref in sql_guard.table_refs}
+    for schema, name in sorted(candidate_refs):
+        if schema.lower() in {"pg_catalog", "information_schema"}:
+            return FailureCode.POLICY_VIOLATION, f"table not allowed: {schema}.{name}"
+    extra = sorted(candidate_refs - allowed_refs)
+    if extra:
+        return FailureCode.POLICY_VIOLATION, f"table not allowed: {extra[0][0]}.{extra[0][1]}"
+    index_guard = validate_proposed_indexes(
+        candidate.proposed_indexes, set(allowed_tables), route, allowed_refs=allowed_refs
+    )
     if not index_guard.ok:
         return index_guard.failure_code or FailureCode.POLICY_VIOLATION, index_guard.detail
     return None
@@ -123,6 +136,17 @@ def _ast_policy_failure(
 
 def _normalize_sql(sql: str) -> str:
     return sql.strip().removesuffix(";").strip()
+
+
+def _ast_equivalent(left: str, right: str) -> bool:
+    try:
+        left_ast = sqlglot.parse_one(left, read="postgres")
+        right_ast = sqlglot.parse_one(right, read="postgres")
+    except SqlglotError:
+        return _normalize_sql(left) == _normalize_sql(right)
+    return left_ast.sql(dialect="postgres", comments=False) == right_ast.sql(
+        dialect="postgres", comments=False
+    )
 
 
 def _sandbox_detail(exc: SandboxError) -> str:
@@ -256,6 +280,7 @@ class AuditOrchestrator:
             return
         self._log(state, "SQL_GUARD", status="ok")
         self._persist(state)
+        allowed_refs = {(ref.schema, ref.name) for ref in guard.table_refs}
 
         self._check_deadline(deadline)
         baseline = self._executor.measure_explain(state.original_sql)
@@ -305,7 +330,7 @@ class AuditOrchestrator:
                 state, budget, "LLM_SYNTHESIS", iteration=iteration_number
             )
 
-            gate_failure = _ast_policy_failure(candidate, guard.tables, route)
+            gate_failure = _ast_policy_failure(candidate, guard.tables, allowed_refs, route)
             if gate_failure is not None:
                 failure_code, detail = gate_failure
                 consecutive_timeouts = 0
@@ -472,6 +497,17 @@ class AuditOrchestrator:
                 ),
             )
             if feedback.passed:
+                if not candidate.proposed_indexes and _ast_equivalent(
+                    candidate.candidate_sql, state.original_sql
+                ):
+                    feedback_history.append(
+                        EvaluationFeedback(
+                            passed=False,
+                            failure_code=FailureCode.INSUFFICIENT_GAIN,
+                            detail="candidate is AST-equivalent to the original SQL",
+                        )
+                    )
+                    continue
                 state.status = AuditStatus.ACCEPTED
                 state.best_candidate_sql = candidate.candidate_sql
                 state.best_proposed_indexes = list(candidate.proposed_indexes)
@@ -480,7 +516,7 @@ class AuditOrchestrator:
                 state.time_reduction_pct = feedback.time_reduction_pct
                 self._persist(state)
                 break
-            if _normalize_sql(candidate.candidate_sql) != _normalize_sql(state.original_sql):
+            if not _ast_equivalent(candidate.candidate_sql, state.original_sql):
                 valid_candidates.append((candidate, candidate_metrics))
             feedback_history.append(feedback)
         else:

@@ -21,3 +21,11 @@ persistente, tal como exige la spec. `FAILED` se mantiene para el resto de fallo
 Los assets estáticos de docs se sirven con `serve` incondicional y devuelven 404 fuera de `DEBUG`.
 El HTML de `/api/v1/docs` y `/api/v1/openapi.json` sigue disponible; si se despliega fuera de
 local, hay que deshabilitar `docs_url` o servir los estáticos con un proxy.
+
+## ADR-005: Identidad de tablas con `TableRef`
+
+La validación usa identidad `(schema, name)`: esquema vacío equivale a `public`, los
+identificadores sin comillas se normalizan a minúsculas y los entrecomillados se conservan
+exactos. `pg_catalog` e `information_schema` están prohibidos como destino de índices. Se
+mantiene `tables` (nombres ordenados y deduplicados) por compatibilidad e introspección, y
+`table_refs` expone la identidad completa.

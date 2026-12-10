@@ -339,3 +339,176 @@ def test_index_advisory_disabled_turns_index_candidate_into_policy_violation() -
     assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
     assert executor.equivalence_calls == []
     assert all(indexes == () for _, indexes in executor.measure_calls)
+
+
+def test_candidate_table_outside_original_tables_is_policy_violation() -> None:
+    original_sql = "SELECT id FROM orders"
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate("SELECT id FROM customers")],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert len(result.iterations) == 1
+    assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
+    assert executor.equivalence_calls == []
+
+
+def test_comment_only_candidate_is_not_partial_improvement() -> None:
+    original_sql = "SELECT id FROM orders"
+    noop_sql = "SELECT id FROM orders /* noop */"
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=90, time_ms=100.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate(noop_sql)],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert result.status == AuditStatus.NO_IMPROVEMENT_FOUND
+    assert result.best_candidate_sql == ""
+
+
+def test_sibling_scope_cte_cannot_hide_table_expansion() -> None:
+    original_sql = "SELECT id FROM orders"
+    candidate_sql = (
+        "SELECT id FROM customers "
+        "UNION ALL "
+        "SELECT id FROM (WITH customers AS (SELECT 1 AS id) SELECT id FROM customers) AS x"
+    )
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate(candidate_sql)],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
+    assert executor.equivalence_calls == []
+
+
+def test_comment_only_candidate_with_noisy_gain_is_not_accepted() -> None:
+    original_sql = "SELECT id FROM orders"
+    noop_sql = "SELECT id FROM orders /* noop */"
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate(noop_sql)],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert result.status is not AuditStatus.ACCEPTED
+    assert result.status == AuditStatus.NO_IMPROVEMENT_FOUND
+
+
+def test_schema_qualified_candidate_table_is_policy_violation() -> None:
+    original_sql = "SELECT id FROM orders"
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate("SELECT id FROM secret.orders")],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
+    assert executor.equivalence_calls == []
+
+
+def test_unquoted_uppercase_candidate_table_is_not_rejected() -> None:
+    original_sql = "SELECT id FROM orders"
+    executor = FakeExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate("SELECT id FROM ORDERS")],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql, max_iterations=1
+    )
+
+    assert result.iterations[0].failure_code is None
+    assert executor.equivalence_calls != []
+
+
+def test_schema_qualified_index_is_policy_violation() -> None:
+    original_sql = "SELECT id FROM orders"
+    index_sql = "CREATE INDEX idx_secret_orders_id ON secret.orders (id)"
+
+    class IndexMetricsExecutor(FakeExecutor):
+        def measure_explain(self, sql: str, proposed_indexes: Sequence[str] = ()) -> PlanMetrics:
+            if proposed_indexes:
+                self.measure_calls.append((sql, tuple(proposed_indexes)))
+                return self.candidate
+            return super().measure_explain(sql, proposed_indexes)
+
+    executor = IndexMetricsExecutor(
+        original_sql,
+        make_metrics(buffers=100, time_ms=100.0),
+        make_metrics(buffers=50, time_ms=50.0),
+    )
+    provider = FakeLLMProvider(
+        route=make_route(RouteDecision.INDEX_ADVISORY),
+        diagnosis=make_diagnosis(),
+        candidates=[make_candidate(original_sql, indexes=[index_sql])],
+        usage=make_usage(),
+    )
+
+    result = make_orchestrator(provider, executor, FakeRepository()).run(
+        original_sql,
+        max_iterations=1,
+        allow_index_advisory=True,
+    )
+
+    assert result.iterations[0].failure_code == FailureCode.POLICY_VIOLATION
+    assert executor.equivalence_calls == []

@@ -34,6 +34,13 @@ class FailureCode(StrEnum):
 
 # Contrato único para validar SQL de entrada e índices propuestos. La validación
 # de índices deja `tables` y los flags en sus valores por defecto.
+class TableRef(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema: str = "public"  # ty: ignore[incompatible-attribute-override]
+    name: str
+
+
 class GuardResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -41,6 +48,7 @@ class GuardResult(BaseModel):
     failure_code: FailureCode | None = None
     detail: str = ""
     tables: list[str] = Field(default_factory=list)
+    table_refs: list[TableRef] = Field(default_factory=list)
     has_top_level_order_by: bool = False
     has_limit_without_order: bool = False
 

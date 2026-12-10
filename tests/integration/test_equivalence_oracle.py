@@ -126,6 +126,48 @@ def test_limit_without_order_warns_and_checks_count(executor) -> None:
     assert result.order_verified is False
 
 
+def test_disjoint_limit_without_order_is_not_equivalent(executor) -> None:
+    result = executor.check_equivalence(
+        "SELECT id FROM orders WHERE id <= 5 LIMIT 5",
+        "SELECT id FROM orders WHERE id > 5 LIMIT 5",
+        [],
+        preserve_order=False,
+    )
+
+    assert result.is_equivalent is False
+    assert result.missing_in_candidate > 0
+    assert result.extra_in_candidate > 0
+    assert result.warning == "NON_DETERMINISTIC_ORDER"
+
+
+def test_same_limit_without_order_is_equivalent_but_unordered(executor) -> None:
+    sql = "SELECT id FROM orders LIMIT 5"
+
+    result = executor.check_equivalence(sql, sql, [], preserve_order=False)
+
+    assert result.is_equivalent is True
+    assert result.warning == "NON_DETERMINISTIC_ORDER"
+    assert result.order_verified is False
+
+
+@pytest.mark.parametrize("limit_clause", ["LIMIT ALL", "LIMIT NULL", "FETCH FIRST 5 ROWS ONLY"])
+def test_limit_syntax_variants_compare_exact_multisets(executor, limit_clause) -> None:
+    same_sql = f"SELECT id FROM orders WHERE id <= 5 {limit_clause}"
+
+    same = executor.check_equivalence(same_sql, same_sql, [], preserve_order=False)
+    assert same.is_equivalent is True
+
+    disjoint = executor.check_equivalence(
+        f"SELECT id FROM orders WHERE id <= 5 {limit_clause}",
+        f"SELECT id FROM orders WHERE id BETWEEN 6 AND 10 {limit_clause}",
+        [],
+        preserve_order=False,
+    )
+    assert disjoint.is_equivalent is False
+    assert disjoint.missing_in_candidate > 0
+    assert disjoint.extra_in_candidate > 0
+
+
 def test_max_rows_fail_closed(settings) -> None:
     limited_settings = Settings(_env_file=None, max_equivalence_rows=10)
     executor = PostgresSandboxExecutor(limited_settings)
