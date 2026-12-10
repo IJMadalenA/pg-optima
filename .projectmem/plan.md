@@ -14,7 +14,7 @@ _Loose thoughts, not yet committed to._
 _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 
 - [x] Fase 0 — bootstrap, Docker Compose, seed determinista (`docs/superpowers/plans/2026-12-10-phase-0-bootstrap.md`)
-- [ ] Fase 1 — Functional Core puro
+- [x] Fase 1 — Functional Core puro (`docs/superpowers/plans/2026-12-10-phase-1-functional-core.md`)
 - [ ] Fase 2 — Sandbox Executor y oráculo de equivalencia
 - [ ] Fase 3 — Capa LLM y orquestador
 - [ ] Fase 4 — API Django-Ninja y CLI
@@ -30,3 +30,5 @@ _Queued, but not started._
 
 ## Shipped
 _Move completed plans here so the top stays about the future._
+
+- Fase 1 — Functional Core puro: 253 tests, cobertura 99.11 %, mutación 92.31 %, bandit 0, fuzz 0 fallos. Merge `7a9862e`.
