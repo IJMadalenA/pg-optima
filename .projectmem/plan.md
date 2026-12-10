@@ -16,7 +16,7 @@ _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 - [x] Fase 0 — bootstrap, Docker Compose, seed determinista (`docs/superpowers/plans/2026-12-10-phase-0-bootstrap.md`)
 - [x] Fase 1 — Functional Core puro (`docs/superpowers/plans/2026-12-10-phase-1-functional-core.md`)
 - [x] Fase 2 — Sandbox Executor y oráculo de equivalencia (`docs/superpowers/plans/2026-12-10-phase-2-sandbox.md`)
-- [ ] Fase 3 — Capa LLM y orquestador
+- [x] Fase 3 — Capa LLM y orquestador (`docs/superpowers/plans/2026-12-10-phase-3-orchestrator.md`)
 - [ ] Fase 4 — API Django-Ninja y CLI
 - [ ] Fase 5 — Evals y documentación
 
@@ -33,3 +33,4 @@ _Move completed plans here so the top stays about the future._
 
 - Fase 1 — Functional Core puro: 253 tests, cobertura 99.11 %, mutación 92.31 %, bandit 0, fuzz 0 fallos. Merge `7a9862e`.
 - Fase 2 — Sandbox Executor y equivalencia: 289 tests, cobertura infra 93 %, bandit 0, aislamiento y rollback verificados; mutación bloqueada por herramienta ausente. Merge `e8a4442`.
+- Fase 3 — LLM y orquestador: 357 tests, cobertura 95.29 %, e2e de 7 escenarios, presupuesto y rollback verificados; mutación bloqueada. Merge `cdb0fff`.
