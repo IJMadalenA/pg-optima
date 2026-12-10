@@ -23,6 +23,9 @@ _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 ## Next
 _Queued, but not started._
 
+- [ ] Phase 2 prerequisite: sandbox healthcheck must use a `seed_complete` marker created at the end of `03-seed.sql` plus `pg_isready -h 127.0.0.1`. Counting `orders` can report healthy during the temporary init server.
+- [ ] Harden `tests/smoke/test_bootstrap.py` default assertion so a `PGOPTIMA_*` environment override cannot make it fail (assert `model_fields[...] .default`, not an instantiated `Settings`).
+
 ## Someday / maybe
 
 ## Shipped

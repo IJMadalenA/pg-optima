@@ -1,2 +1,2 @@
 recent_days = 30
-project_description = ""
+project_description = "pg-optima: deterministic read-only SQL audit and optimization engine for PostgreSQL (Python 3.13, Django-ninja, PostgreSQL 17, sqlglot, Pydantic)."

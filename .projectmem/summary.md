@@ -3,7 +3,12 @@
 _Last updated: 2026-12-10_
 
 ## Project purpose
-Replace this placeholder with a concise description of what this project does, who it serves, and the main technologies or runtime assumptions.
+`pg-optima` is a deterministic, read-only SQL audit and optimization engine for
+PostgreSQL. It rejects unsafe SQL before any LLM call, measures real plans with
+`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, and accepts an optimization only when
+it is semantically equivalent and measurably faster. Stack: Python 3.13, Django
+5.2 + django-ninja, PostgreSQL 17, psycopg 3, sqlglot, Pydantic v2, uv, Docker
+Compose.
 
 ## Recent issues
 - [DONE] #0001 Pending: harden local stack (loopback ports, non-root app, django-ninja docs, README security) [docker-compose.yml] (fixed)
@@ -14,6 +19,7 @@ Replace this placeholder with a concise description of what this project does, w
 - Fase 0: sandbox_db se aísla en la red Compose `sandbox_net`; app_db solo en `app_net` y app en ambas. Garantiza el requisito de 01-spec.md:137 (sandbox sin acceso de red a app_db) sin cambiar puertos ni servicios. [docker-compose.yml]
 - Docker Compose isolates app_db (app_net) from sandbox_db (sandbox_net); sandbox_db has no network route to app_db, while app joins both networks. Enforces the spec's sandbox isolation requirement. [docker-compose.yml]
 - Static docs assets: register django.contrib.staticfiles.views.serve unconditionally at ^static/(?P<path>.*)$ instead of staticfiles_urlpatterns(), because pytest-django forces DEBUG=False at import and django.conf.urls.static.static() then returns [] (route absent; @override_settings(DEBUG=True)... [src/pg_optima/config/urls.py:6]
+- Phase 0 contracts: GuardResult is shared by SQL and index validation; RouterClassification.route is limited to REWRITE_ONLY/INDEX_ADVISORY; AuditStatus includes UNRECOVERABLE_ERROR; max_equivalence_rows defaults to 100000 and is configurable. [docs/04-decisions.md]
 
 ## Notes
 - Initial commit
@@ -22,6 +28,7 @@ Replace this placeholder with a concise description of what this project does, w
 - New feature: feat: seed deterministic e-commerce sandbox schema [sandbox/init/01-roles.sql]
 - gotcha: el hook de OpenCode `tokless-rtk-v2` reescribe comandos shell (`uv run pytest` -> `uv run rtk pytest`, `uv run ruff check` -> `uv run rtk ruff check`). rtk 1.2.1 filtra salidas: con pytest en `-qq` (addopts -q + -q) imprime "Pytest: No tests collected" con EXIT=0 aunque 1 test pase.... [~/.config/opencode/plugins/tokless-rtk-v2.ts:18]
 - gotcha: django-ninja with INSTALLED_APPS=["ninja"] serves local swagger.html; without django.contrib.staticfiles + STATIC_URL + staticfiles_urlpatterns (DEBUG), /api/v1/ninja/*.css|js return 404 and the viewer renders blank. docs 200 alone is not proof. [src/pg_optima/config/settings.py]
+- gotcha: sandbox healthcheck counts orders, which is inserted before order_items/audit_events and before ANALYZE/GRANT; it can report healthy during the temporary init server. Before Phase 2, use a seed_complete marker created at the end of 03-seed.sql plus pg_isready -h 127.0.0.1. [docker-compose.yml:34]
 
 ## Key files
 - `pricing.py`
