@@ -3,6 +3,7 @@ import re
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
+from sqlglot.optimizer.scope import traverse_scope
 
 from pg_optima.core.contracts import FailureCode, GuardResult, RouteDecision
 
@@ -100,16 +101,18 @@ def validate_input_sql(sql: str) -> GuardResult:
         if isinstance(node, _DML_NODES):
             return _policy_violation("data-modifying statements are not allowed")
 
-    cte_aliases = {cte.alias for cte in root.find_all(exp.CTE) if cte.alias}
-    tables = sorted(
-        {
-            table.name
-            for table in root.find_all(exp.Table)
-            if table.name
-            and table.name not in cte_aliases
-            and table.find_ancestor(exp.Into) is None
-        }
-    )
+    try:
+        tables = sorted(
+            {
+                table.name
+                for scope in traverse_scope(root)
+                for table in scope.tables
+                # CTE and derived-table references are Table nodes whose source is a Scope.
+                if table.name and scope.sources.get(table.alias_or_name) is table
+            }
+        )
+    except SqlglotError:
+        return _syntax_error("unable to resolve table scopes")
 
     has_top_level_order_by = bool(root.args.get("order"))
     has_limit_without_order = bool(root.args.get("limit")) and not has_top_level_order_by
