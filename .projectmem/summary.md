@@ -23,11 +23,9 @@ Compose.
 - Fase 1: la mediana de PlanMetrics es componente a componente (tiempo, buffers, filas); la selección de mejor parcial descarta candidatos con más buffers que la línea base o tiempo >5% peor, y conserva cualquier mejora positiva. [src/pg_optima/core/evaluator_rules.py]
 - Fase 2: PostgresSandboxExecutor valida sintaxis de una sola sentencia y rechaza control transaccional por sí mismo, pero la política SELECT-only y funciones prohibidas sigue siendo responsabilidad de sql_guard upstream; Fase 3 debe cablearlo antes de cualquier llamada al executor. [src/pg_optima/infra/postgres/sandbox.py]
 - Fase 3: LLMProvider expone last_usage como LLMUsage (prompt/completion tokens, latencia, coste Decimal); el orquestador acumula uso exacto por llamada y falla cerrado si falta. Candidata idéntica al SQL original no se marca PARTIAL_IMPROVEMENT. [src/pg_optima/infra/protocols.py]
+- Fase 4: NUL en SQL se rechaza dos veces por defensa en profundidad: schema HTTP devuelve 422 sin invocar el orquestador y validate_input_sql devuelve syntax_error (CLI termina con run REJECTED). [src/pg_optima/core/sql_guard.py]
 
 ## Notes
-- New feature: feat: gate sandbox healthcheck on seed completion marker [sandbox/init/03-seed.sql]
-- New feature: feat: add sandbox executor protocols and postgres adapter [src/pg_optima/infra/__init__.py]
-- Merge: merge: phase 2 sandbox executor and equivalence oracle
 - gotcha: Fase 2 quedó sin mutation score porque mutmut/cosmic-ray no están instalados y no se añaden dependencias; script/plan de mutación listo, ejecutar en worktree temporal cuando se autorice la herramienta. Cobertura infra 93 %. [docs/superpowers/plans/2026-12-10-phase-2-sandbox.md]
 - Test probe — check writer access; will delete note not possible. Ignore.
 - New feature: feat: add llm pricing, openai-compatible provider and fake provider [src/pg_optima/infra/llm/__init__.py]
@@ -35,6 +33,9 @@ Compose.
 - New feature: feat: add audit orchestrator state machine [src/pg_optima/features/audit_sql/service.py]
 - Merge: merge: phase 3 llm layer and audit orchestrator
 - gotcha: Fase 3 también quedó sin mutation score por ausencia de mutmut/cosmic-ray/stryker; cobertura 95.29 % pero hay ramas de deadline, errores sandbox y provider sin test directo. Ejecutar mutación cuando se autorice la herramienta. [src/pg_optima/features/audit_sql/service.py]
+- New feature: feat: expose phase 4 audit API and CLI [src/pg_optima/cli/main.py]
+- Merge: merge: phase 4 audit API and CLI
+- gotcha: el contenedor app no monta el código; tras cambiar src/ hay que reconstruir con `docker compose up -d --build app` antes de probar HTTP. Un contenedor viejo puede devolver 404 en /api/v1/health aunque los tests pasen. [docker-compose.yml]
 
 ## Key files
 - `pricing.py`

@@ -17,7 +17,7 @@ _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 - [x] Fase 1 — Functional Core puro (`docs/superpowers/plans/2026-12-10-phase-1-functional-core.md`)
 - [x] Fase 2 — Sandbox Executor y oráculo de equivalencia (`docs/superpowers/plans/2026-12-10-phase-2-sandbox.md`)
 - [x] Fase 3 — Capa LLM y orquestador (`docs/superpowers/plans/2026-12-10-phase-3-orchestrator.md`)
-- [ ] Fase 4 — API Django-Ninja y CLI
+- [x] Fase 4 — API Django-Ninja y CLI (`docs/superpowers/plans/2026-12-10-phase-4-api-cli.md`)
 - [ ] Fase 5 — Evals y documentación
 
 ## Next
@@ -33,4 +33,6 @@ _Move completed plans here so the top stays about the future._
 
 - Fase 1 — Functional Core puro: 253 tests, cobertura 99.11 %, mutación 92.31 %, bandit 0, fuzz 0 fallos. Merge `7a9862e`.
 - Fase 2 — Sandbox Executor y equivalencia: 289 tests, cobertura infra 93 %, bandit 0, aislamiento y rollback verificados; mutación bloqueada por herramienta ausente. Merge `e8a4442`.
+- Fase 3 — LLM y orquestador: 357 tests, cobertura 95.29 %, e2e de 7 escenarios, presupuesto exacto y rollback de índices. Merge `cdb0fff`.
+- Fase 4 — API y CLI: 390 tests, cobertura 93.97 %, health/docs/openapi 200, NUL rechazado 422, fuzz HTTP sin 500. Merge `f631e46`.
 - Fase 3 — LLM y orquestador: 357 tests, cobertura 95.29 %, e2e de 7 escenarios, presupuesto y rollback verificados; mutación bloqueada. Merge `cdb0fff`.
