@@ -23,7 +23,7 @@ _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 ## Next
 _Queued, but not started._
 
-- [ ] Phase 2 prerequisite: sandbox healthcheck must use a `seed_complete` marker created at the end of `03-seed.sql` plus `pg_isready -h 127.0.0.1`. Counting `orders` can report healthy during the temporary init server.
+- [x] Phase 2 prerequisite: sandbox healthcheck must use a `seed_complete` marker created at the end of `03-seed.sql` plus `pg_isready -h 127.0.0.1`. Counting `orders` can report healthy during the temporary init server.
 - [ ] Harden `tests/smoke/test_bootstrap.py` default assertion so a `PGOPTIMA_*` environment override cannot make it fail (assert `model_fields[...] .default`, not an instantiated `Settings`).
 
 ## Someday / maybe
@@ -36,3 +36,4 @@ _Move completed plans here so the top stays about the future._
 - Fase 3 — LLM y orquestador: 357 tests, cobertura 95.29 %, e2e de 7 escenarios, presupuesto exacto y rollback de índices. Merge `cdb0fff`.
 - Fase 4 — API y CLI: 390 tests, cobertura 93.97 %, health/docs/openapi 200, NUL rechazado 422, fuzz HTTP sin 500. Merge `f631e46`.
 - Fase 5 — Evals y documentación: 18/18 casos, 408 tests, cobertura 92.61 %, 3 ADRs y README profesional; mutación no ejecutada. Merge `3154ada`.
+- Auditoría final calidad/seguridad: PASS local sobre `43b713a`; 513 tests, cobertura 92.53 %, C4/C5/C7 cerrados, C1/C2/C3/C8 aceptados solo local/loopback, deuda menor documentada. Merge `41e9407`.
