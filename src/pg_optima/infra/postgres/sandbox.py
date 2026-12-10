@@ -94,6 +94,20 @@ def _normalize_sql(value: str) -> str:
     return value.strip().removesuffix(";").strip()
 
 
+def parse_single_statement(sql_text: str, *, context: str) -> exp.Expression:
+    try:
+        parsed = sqlglot.parse(sql_text, read="postgres")
+    except sqlglot.errors.ParseError:
+        raise SandboxRuntimeError(f"{context}: invalid SQL") from None
+    statements = [statement for statement in parsed if statement is not None]
+    if len(statements) != 1:
+        raise SandboxRuntimeError(f"{context}: exactly one statement is required")
+    statement = statements[0]
+    if isinstance(statement, (exp.Transaction, exp.Commit, exp.Rollback, exp.Set)):
+        raise SandboxRuntimeError(f"{context}: transaction control is not allowed")
+    return cast(exp.Expression, statement)
+
+
 def _validated_sql(value: str) -> LiteralString:
     # Static assertion only: every value comes from SQL already accepted by sql_guard.
     return cast(LiteralString, value)
@@ -184,6 +198,7 @@ class PostgresSandboxExecutor:
 
     def measure_explain(self, sql: str, proposed_indexes: Sequence[str] = ()) -> PlanMetrics:
         normalized = _normalize_sql(sql)
+        parse_single_statement(normalized, context="measure_explain")
         if proposed_indexes:
             try:
                 with self._borrow(self._ddl_pool) as connection:
@@ -209,6 +224,8 @@ class PostgresSandboxExecutor:
     ) -> EquivalenceResult:
         original = _normalize_sql(original_sql)
         candidate = _normalize_sql(candidate_sql)
+        parse_single_statement(original, context="original_sql")
+        parse_single_statement(candidate, context="candidate_sql")
         if proposed_indexes:
             try:
                 with self._borrow(self._ddl_pool) as connection:
@@ -230,8 +247,10 @@ class PostgresSandboxExecutor:
     ) -> None:
         seen_tables: set[str] = set()
         for index_sql in proposed_indexes:
+            expression = parse_single_statement(index_sql, context="proposed_index")
+            if not isinstance(expression, exp.Create) or expression.args.get("kind") != "INDEX":
+                raise SandboxRuntimeError("proposed_index: only CREATE INDEX is allowed")
             connection.execute(_validated_sql(index_sql))
-            expression = sqlglot.parse_one(index_sql, read="postgres")
             table = expression.find(exp.Table)
             if table is None or not table.name or table.name in seen_tables:
                 continue
