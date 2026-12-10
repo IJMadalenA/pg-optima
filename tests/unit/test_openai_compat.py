@@ -289,3 +289,33 @@ def test_retry_accumulates_usage_from_both_attempts() -> None:
     assert usage.cost_usd == calculate_cost_usd("gpt-4o-mini", 10, 5) + calculate_cost_usd(
         "gpt-4o-mini", 12, 7
     )
+
+
+def test_second_failure_exposes_first_attempt_usage() -> None:
+    requests: list[httpx.Request] = []
+    sleeps: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(
+                200,
+                json=completion_body(
+                    "this is not json",
+                    prompt_tokens=10,
+                    completion_tokens=5,
+                ),
+            )
+        return httpx.Response(500, json={"error": {"message": "server error"}})
+
+    provider = make_provider(handler, sleeps)
+
+    with pytest.raises(LLMProviderError):
+        provider.classify_route(SQL, EMPTY_SCHEMA)
+
+    assert len(requests) == 2
+    usage = provider.last_usage
+    assert usage is not None
+    assert usage.prompt_tokens == 10
+    assert usage.completion_tokens == 5
+    assert usage.cost_usd == calculate_cost_usd("gpt-4o-mini", 10, 5)

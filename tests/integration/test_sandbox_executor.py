@@ -94,7 +94,9 @@ def test_proposed_index_improves_buffers_and_rolls_back(executor, ro_conn) -> No
 
 def test_timeout_controlled_and_pool_survives(executor) -> None:
     with pytest.raises(SandboxTimeoutError) as excinfo:
-        executor.measure_explain("SELECT pg_sleep(6)")
+        executor.measure_explain(
+            "SELECT sum(i) FROM generate_series(1, 1000000000) AS s(i)"
+        )
 
     assert excinfo.value.failure_code == FailureCode.TIMEOUT
 

@@ -552,3 +552,96 @@ def test_sibling_scope_cte_does_not_hide_real_table() -> None:
 
     assert result.ok is True
     assert result.tables == ["customers"]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT query_to_xml('SELECT set_config(''work_mem'',''1GB'',false)', true, false, '')",
+        "SELECT pg_catalog.query_to_xml('SELECT 1', true, false, '')",
+        "SELECT query_to_xml_and_xmlschema('SELECT 1', true, false, '')",
+        "SELECT pg_catalog.query_to_xml_and_xmlschema('SELECT 1', true, false, '')",
+        "SELECT query_to_xmlschema('SELECT 1', true, false, '')",
+        "SELECT table_to_xml('orders', true, false, '')",
+        "SELECT table_to_xml_and_xmlschema('orders', true, false, '')",
+        "SELECT table_to_xmlschema('orders', true, false, '')",
+        "SELECT cursor_to_xml('c', 10, true, false, '')",
+        "SELECT cursor_to_xmlschema('c', 10, true, false, '')",
+        "SELECT schema_to_xml('public', true, false, '')",
+        "SELECT schema_to_xml_and_xmlschema('public', true, false, '')",
+        "SELECT schema_to_xmlschema('public', true, false, '')",
+        "SELECT database_to_xml(true, false, '')",
+        "SELECT database_to_xml_and_xmlschema(true, false, '')",
+        "SELECT database_to_xmlschema(true, false, '')",
+    ],
+)
+def test_xml_executor_functions_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT pg_advisory_lock(42)",
+        "SELECT pg_advisory_lock_shared(42)",
+        "SELECT pg_advisory_unlock(42)",
+        "SELECT pg_advisory_unlock_shared(42)",
+        "SELECT pg_advisory_unlock_all()",
+        "SELECT pg_advisory_xact_lock(42)",
+        "SELECT pg_advisory_xact_lock_shared(42)",
+        "SELECT pg_try_advisory_lock(42)",
+        "SELECT pg_try_advisory_lock_shared(42)",
+        "SELECT pg_try_advisory_xact_lock(42)",
+        "SELECT pg_try_advisory_xact_lock_shared(42)",
+    ],
+)
+def test_all_advisory_lock_variants_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT ts_stat('SELECT to_tsvector(''simple'', ''hello'')')",
+        "SELECT pg_catalog.ts_stat('SELECT 1')",
+    ],
+)
+def test_ts_stat_function_rejected(sql: str) -> None:
+    result = validate_input_sql(sql)
+
+    assert result.ok is False
+    assert result.failure_code is FailureCode.POLICY_VIOLATION
+
+
+def test_table_refs_normalize_schema_and_case() -> None:
+    bare = validate_input_sql("SELECT * FROM ORDERS")
+    assert [(ref.schema, ref.name) for ref in bare.table_refs] == [("public", "orders")]
+
+    qualified = validate_input_sql("SELECT * FROM PUBLIC.ORDERS")
+    assert [(ref.schema, ref.name) for ref in qualified.table_refs] == [("public", "orders")]
+
+    quoted = validate_input_sql('SELECT * FROM "Orders"')
+    assert [(ref.schema, ref.name) for ref in quoted.table_refs] == [("public", "Orders")]
+
+
+def test_index_table_identity_normalizes_unquoted_case() -> None:
+    ok = validate_proposed_indexes(
+        ["CREATE INDEX idx_orders_id ON ORDERS (id)"],
+        {"orders"},
+        RouteDecision.INDEX_ADVISORY,
+    )
+    assert ok.ok is True
+
+    secret = validate_proposed_indexes(
+        ["CREATE INDEX idx_secret_orders_id ON secret.orders (id)"],
+        {"orders"},
+        RouteDecision.INDEX_ADVISORY,
+    )
+    assert secret.ok is False
+    assert secret.failure_code is FailureCode.POLICY_VIOLATION
