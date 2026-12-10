@@ -1,7 +1,7 @@
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +39,15 @@ class Settings(BaseSettings):
     max_tokens_per_run: int = 16000
     max_cost_usd: Decimal = Decimal("0.15")
     run_timeout_s: int = 90
+
+    @field_validator("llm_api_key", mode="before")
+    @classmethod
+    def _blank_llm_api_key_to_none(cls, value: object) -> object:
+        if isinstance(value, SecretStr):
+            value = value.get_secret_value()
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 @lru_cache

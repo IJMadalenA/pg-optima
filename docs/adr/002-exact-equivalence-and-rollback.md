@@ -19,7 +19,8 @@ Antes de comparar se valida que los esquemas de columnas sean compatibles (`SCHE
 La comparación se limita con `max_equivalence_rows` (100000 por defecto); si se supera, el
 resultado es no equivalente con `MAX_EQUIVALENCE_ROWS_EXCEEDED` y no se materializan conjuntos
 mayores. Un `LIMIT` sin `ORDER BY` determinista produce la advertencia
-`NON_DETERMINISTIC_ORDER` y exige igualdad de recuento.
+`NON_DETERMINISTIC_ORDER`, pero la equivalencia sigue siendo exacta (`missing_in_cand = 0` y
+`extra_in_cand = 0`); nunca se acepta solo por recuento de filas.
 
 **Rollback.** Los índices propuestos solo se crean en la ruta `INDEX_ADVISORY`, dentro de una
 transacción con `BEGIN`, `CREATE INDEX`, `ANALYZE` de las tablas afectadas, equivalencia y

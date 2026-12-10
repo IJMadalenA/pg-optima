@@ -9,9 +9,27 @@ from pg_optima.core.contracts import FailureCode, GuardResult, RouteDecision
 _PROHIBITED_FUNCTIONS = frozenset(
     {
         "pg_sleep",
+        "pg_sleep_for",
+        "pg_sleep_until",
         "pg_read_file",
+        "pg_read_binary_file",
+        "pg_ls_dir",
+        "pg_stat_file",
         "pg_terminate_backend",
+        "pg_cancel_backend",
+        "pg_reload_conf",
+        "pg_rotate_logfile",
+        "setval",
+        "nextval",
+        "set_config",
+        "pg_advisory_lock",
+        "pg_advisory_unlock",
+        "pg_advisory_xact_lock",
+        "pg_try_advisory_lock",
+        "pg_try_advisory_xact_lock",
         "dblink",
+        "dblink_connect",
+        "dblink_exec",
         "lo_import",
         "lo_export",
     }
@@ -39,7 +57,11 @@ def _syntax_error(detail: str) -> GuardResult:
 
 def _parse_statements(sql: str) -> list[exp.Expr]:
     parsed = sqlglot.parse(sql, read="postgres")
-    return [statement for statement in parsed if statement is not None]
+    return [
+        statement
+        for statement in parsed
+        if statement is not None and not isinstance(statement, exp.Semicolon)
+    ]
 
 
 def validate_input_sql(sql: str) -> GuardResult:
@@ -61,6 +83,8 @@ def validate_input_sql(sql: str) -> GuardResult:
         return _policy_violation("multiple statements are not allowed")
 
     root = statements[0]
+    if isinstance(root, exp.Subquery):
+        root = root.this
     if not isinstance(root, (exp.Select, exp.SetOperation)):
         return _policy_violation("root statement must be a SELECT or a set operation")
 
@@ -69,8 +93,10 @@ def validate_input_sql(sql: str) -> GuardResult:
             return _policy_violation("row locking clauses are not allowed")
         if isinstance(node, exp.Select) and node.args.get("into"):
             return _policy_violation("SELECT INTO is not allowed")
-        if isinstance(node, exp.Func) and node.name.lower() in _PROHIBITED_FUNCTIONS:
-            return _policy_violation(f"prohibited function: {node.name}")
+        if isinstance(node, exp.Func):
+            function_name = node.name.lower().rsplit(".", 1)[-1]
+            if function_name in _PROHIBITED_FUNCTIONS:
+                return _policy_violation(f"prohibited function: {function_name}")
         if isinstance(node, _DML_NODES):
             return _policy_violation("data-modifying statements are not allowed")
 

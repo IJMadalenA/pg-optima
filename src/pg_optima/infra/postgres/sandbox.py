@@ -62,11 +62,8 @@ FROM (SELECT * FROM cand_numbered EXCEPT ALL SELECT * FROM orig_numbered) AS e
 """
 
 _COUNT_SQL = """
-WITH orig AS ({original}),
-     cand AS ({candidate})
-SELECT
-    (SELECT count(*) FROM (SELECT 1 FROM orig LIMIT %s) AS o) AS original_count,
-    (SELECT count(*) FROM (SELECT 1 FROM cand LIMIT %s) AS c) AS candidate_count
+WITH orig AS ({original})
+SELECT count(*) FROM (SELECT 1 FROM orig LIMIT %s) AS o
 """
 
 _PREFLIGHT_SQL = "SELECT * FROM ({sql}) AS q LIMIT 0"
@@ -264,6 +261,7 @@ class PostgresSandboxExecutor:
                 continue
             seen_tables.add(table.name)
             connection.execute(sql.SQL("ANALYZE {}").format(sql.Identifier(table.name)))
+        connection.execute("SET LOCAL ROLE sandbox_ro")
 
     def _measure(self, connection: psycopg.Connection[Any], sql_text: str) -> PlanMetrics:
         runs: list[PlanMetrics] = []
@@ -290,23 +288,16 @@ class PostgresSandboxExecutor:
         max_rows = self._settings.max_equivalence_rows
         limit = max_rows + 1
         row = connection.execute(
-            _validated_sql(_COUNT_SQL.format(original=original, candidate=candidate)),
-            (limit, limit),
+            _validated_sql(_COUNT_SQL.format(original=original)),
+            (limit,),
         ).fetchone()
         if row is None:
             raise SandboxRuntimeError("row guard returned no rows")
         original_count = int(row[0])
-        candidate_count = int(row[1])
-        if original_count > max_rows or candidate_count > max_rows:
+        if original_count > max_rows:
             return EquivalenceResult(is_equivalent=False, warning="MAX_EQUIVALENCE_ROWS_EXCEEDED")
 
         guard = validate_input_sql(original)
-        if guard.has_limit_without_order:
-            return EquivalenceResult(
-                is_equivalent=original_count == candidate_count,
-                warning="NON_DETERMINISTIC_ORDER",
-            )
-
         missing, extra = self._diff(connection, _MULTISET_SQL, original, candidate)
         order_verified = False
         if missing == 0 and extra == 0 and preserve_order and guard.has_top_level_order_by:
@@ -328,6 +319,7 @@ class PostgresSandboxExecutor:
             missing_in_candidate=missing,
             extra_in_candidate=extra,
             order_verified=order_verified,
+            warning="NON_DETERMINISTIC_ORDER" if guard.has_limit_without_order else None,
         )
 
     def _require_matching_schema(

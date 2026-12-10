@@ -53,6 +53,11 @@ uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider 
 El primer comando levanta `app_db`, `sandbox_db` y la API, y espera a que el seed determinista
 termine. El segundo ejecuta la suite completa sin API key y sin red.
 
+La equivalencia es exacta también cuando la consulta lleva `LIMIT`: nunca se acepta una
+candidata solo por coincidir en el recuento de filas. Si un `sandbox_db` antiguo quedó sin los
+roles o el seed esperados, reinicia desde cero con `docker compose down -v && docker compose up
+-d --wait` (borra ambos volúmenes y vuelve a sembrar los datos).
+
 ## Evaluaciones
 
 Resultados de `--provider fake` sobre el corpus versionado. Datos copiados de

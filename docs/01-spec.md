@@ -102,7 +102,7 @@ Cada iteración ejecuta cuatro compuertas en orden estricto (fallo rápido):
      ```
      La equivalencia solo pasa si `missing_in_cand = 0` y `extra_in_cand = 0`. Si los esquemas de columnas no coinciden en número o tipos compatibles, PostgreSQL devuelve error de tipo que se captura como `SCHEMA_MISMATCH`.
    - **Caso B (consulta con `ORDER BY` de nivel superior):**
-     Además de validar equivalencia de multiconjunto, verifica equivalencia posicional estricta comparando hashes SHA-256 incrementales fila a fila (o `ROW_NUMBER()` sobre ambas CTEs) hasta un límite de seguridad de filas (`max_equivalence_rows = 100000`). Si existe `LIMIT` sin `ORDER BY` determinista en la consulta original, se marca advertencia explícita (`NON_DETERMINISTIC_ORDER`) y se exige equivalencia de esquema y recuento de filas.
+     Además de validar equivalencia de multiconjunto, verifica equivalencia posicional estricta comparando hashes SHA-256 incrementales fila a fila (o `ROW_NUMBER()` sobre ambas CTEs) hasta un límite de seguridad de filas (`max_equivalence_rows = 100000`). Si existe `LIMIT` sin `ORDER BY` determinista en la consulta original, se marca advertencia explícita (`NON_DETERMINISTIC_ORDER`), pero la equivalencia sigue siendo exacta: se exigen `missing_in_cand = 0` y `extra_in_cand = 0`, nunca se acepta por recuento de filas.
 
 4. **Compuerta 4 — Verificación de mejora de rendimiento:**
    - Ejecuta 1 corrida de calentamiento (*warm-up*, descartada) y 3 corridas medidas de `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` tanto para la línea base (al inicio) como para la candidata.
