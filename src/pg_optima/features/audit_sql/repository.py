@@ -65,6 +65,34 @@ class DjangoAuditRepository:
             run_id=run_id, iteration_number=iteration_number, defaults=defaults
         )
 
+    def list_runs(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        status: str | None = None,
+        route: str | None = None,
+    ) -> tuple[list[Mapping[str, object]], int]:
+        queryset = AuditRun.objects.all()  # ty: ignore[missing-attribute]
+        if status is not None:
+            queryset = queryset.filter(status=status)
+        if route is not None:
+            queryset = queryset.filter(route=route)
+        total = queryset.count()
+        runs = queryset.order_by("-created_at")[offset : offset + limit]
+        items: list[Mapping[str, object]] = [
+            {
+                "id": run.id,
+                "original_sql": run.original_sql,
+                "route": run.route,
+                "status": run.status,
+                "created_at": run.created_at,
+                "estimated_cost_usd": run.estimated_cost_usd,
+            }
+            for run in runs
+        ]
+        return items, total
+
     def get_run(self, run_id: UUID) -> Mapping[str, object] | None:
         run = AuditRun.objects.filter(pk=run_id).first()  # ty: ignore[missing-attribute]
         if run is None:
