@@ -1,0 +1,70 @@
+services:
+  app_db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pgoptima
+      POSTGRES_USER: pgoptima
+      POSTGRES_PASSWORD: pgoptima
+    ports:
+      - "${APP_DB_PORT:-5433}:5432"
+    volumes:
+      - app_db_data:/var/lib/postgresql/data
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pgoptima -d pgoptima"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  sandbox_db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sandbox
+      POSTGRES_USER: sandbox_admin
+      POSTGRES_PASSWORD: sandbox_admin
+    ports:
+      - "${SANDBOX_DB_PORT:-5434}:5432"
+    volumes:
+      - sandbox_db_data:/var/lib/postgresql/data
+      - ./sandbox/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - sandbox_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sandbox_admin -d sandbox"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      PGOPTIMA_DEBUG: "true"
+      PGOPTIMA_APP_DB_HOST: app_db
+      PGOPTIMA_APP_DB_PORT: "5432"
+      PGOPTIMA_APP_DB_NAME: pgoptima
+      PGOPTIMA_APP_DB_USER: pgoptima
+      PGOPTIMA_APP_DB_PASSWORD: pgoptima
+      PGOPTIMA_SANDBOX_RO_DSN: postgresql://sandbox_ro:sandbox_ro@sandbox_db:5432/sandbox
+      PGOPTIMA_SANDBOX_DDL_DSN: postgresql://sandbox_ddl:sandbox_ddl@sandbox_db:5432/sandbox
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    networks:
+      - app_net
+      - sandbox_net
+    depends_on:
+      app_db:
+        condition: service_healthy
+      sandbox_db:
+        condition: service_healthy
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             uvicorn pg_optima.config.asgi:application --host 0.0.0.0 --port 8000"
+
+volumes:
+  app_db_data:
+  sandbox_db_data:
+
+networks:
+  app_net:
+  sandbox_net:
