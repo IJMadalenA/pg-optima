@@ -510,7 +510,7 @@ def test_home_exposes_unfold_component_context(client: Any) -> None:
     assert len(rows) == 1
     cells = [_cell_content(cell) for cell in rows[0]]
     rendered_row = " ".join(str(cell) for cell in cells)
-    assert run.original_sql in rendered_row
+    assert "SELECT unfold_table_marker" in rendered_row
     assert f"/dashboard/runs/{run.pk}/" in rendered_row
 
     assert "trend_chart" in response.context
