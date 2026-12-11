@@ -11,10 +11,16 @@ from typing import Any, cast
 import pytest
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import GroupAdmin as DjangoGroupAdmin
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.contrib.auth.models import Group, User
 from django.test import RequestFactory
 from django.urls import NoReverseMatch, reverse
+from unfold.admin import ModelAdmin as UnfoldModelAdmin
+from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 
 from pg_optima.features.audit_sql.models import AuditIteration, AuditRun
+from pg_optima.features.dashboard.admin import SystemSettingsAdmin
 from pg_optima.features.dashboard.models import SystemSettings
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
@@ -263,3 +269,81 @@ def test_system_settings_link_is_visible_on_admin_index(admin_client: Any) -> No
 
     assert response.status_code == 200
     assert f'href="{expected_url}"' in response.content.decode()
+
+
+def test_system_settings_admin_uses_unfold() -> None:
+    assert issubclass(SystemSettingsAdmin, UnfoldModelAdmin)
+
+
+def test_user_and_group_admin_use_unfold() -> None:
+    user_admin = _model_admin(User)
+    group_admin = _model_admin(Group)
+
+    assert isinstance(user_admin, UnfoldModelAdmin)
+    assert isinstance(user_admin, DjangoUserAdmin)
+    assert isinstance(group_admin, UnfoldModelAdmin)
+    assert isinstance(group_admin, DjangoGroupAdmin)
+
+
+def test_user_admin_uses_unfold_password_forms() -> None:
+    user_admin_class = type(_model_admin(User))
+
+    assert user_admin_class.form is UserChangeForm
+    assert user_admin_class.add_form is UserCreationForm
+    assert user_admin_class.change_password_form is AdminPasswordChangeForm
+
+
+def test_audit_run_admin_uses_unfold_display_config(audit_run: Any) -> None:
+    model_admin = _model_admin(AuditRun)
+
+    for name in ("status_label", "route_label"):
+        assert name in model_admin.list_display, f"AuditRunAdmin.list_display is missing {name}"
+        assert callable(getattr(model_admin, name, None)), f"AuditRunAdmin.{name} must be callable"
+
+    assert model_admin.status_label(audit_run) == audit_run.status
+    assert model_admin.route_label(audit_run) == audit_run.route
+
+    options = getattr(model_admin, "list_filter_options", {})
+    for field in ("status", "route"):
+        field_options = options.get(field, {})
+        assert field_options.get("horizontal") is True, (
+            f"list_filter_options[{field!r}] must set horizontal=True, got {field_options!r}"
+        )
+
+
+def test_audit_iteration_admin_uses_select_related() -> None:
+    model_admin = _model_admin(AuditIteration)
+
+    assert model_admin.list_select_related == ("run",)
+
+
+@pytest.mark.parametrize("path", ["/admin/auth/user/", "/admin/auth/group/"])
+def test_staff_superuser_can_open_auth_admin_pages(admin_client: Any, path: str) -> None:
+    response = admin_client.get(path)
+
+    assert response.status_code == 200
+
+
+def test_staff_superuser_can_open_user_password_change(admin_client: Any, superuser: Any) -> None:
+    url = reverse("admin:auth_user_password_change", args=[superuser.pk])
+
+    response = admin_client.get(url)
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/admin/auth/user/", "/admin/auth/group/"])
+def test_anonymous_auth_admin_pages_redirect_to_login(client: Any, path: str) -> None:
+    response = client.get(path)
+
+    assert response.status_code == 302
+    assert "/admin/login/" in response["Location"]
+
+
+def test_anonymous_user_password_change_redirects_to_login(client: Any, superuser: Any) -> None:
+    url = reverse("admin:auth_user_password_change", args=[superuser.pk])
+
+    response = client.get(url)
+
+    assert response.status_code == 302
+    assert "/admin/login/" in response["Location"]

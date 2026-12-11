@@ -6,6 +6,7 @@ HTTP behavior. When a page is missing the failure is an assertion (404/302 or
 missing content), never an import or collection error.
 """
 
+import json
 import subprocess
 from datetime import timedelta
 from decimal import Decimal
@@ -97,6 +98,13 @@ def _set_created_at(run: AuditRun, value: Any) -> None:
 
 def _body(response: Any) -> str:
     return response.content.decode()
+
+
+def _cell_content(cell: Any) -> Any:
+    if isinstance(cell, dict):
+        assert "content" in cell, f"table cell dict is missing 'content': {cell!r}"
+        return cell["content"]
+    return cell
 
 
 def _page_pks(response: Any) -> set[Any]:
@@ -480,3 +488,38 @@ def test_schema_page_is_available_to_staff(client: Any) -> None:
     assert response.status_code == 200
     lower = _body(response).lower()
     assert "schema" in lower or "esquema" in lower
+
+
+def test_home_exposes_unfold_component_context(client: Any) -> None:
+    _login_staff(client)
+    run = _make_run(original_sql="SELECT unfold_table_marker")
+
+    response = client.get("/dashboard/")
+
+    assert response.status_code == 200
+    assert response.context is not None
+
+    assert "recent_runs_table" in response.context
+    table = response.context["recent_runs_table"]
+    assert isinstance(table, dict)
+    headers = table.get("headers")
+    assert isinstance(headers, list)
+    assert headers, "recent_runs_table.headers must not be empty"
+    rows = table.get("rows")
+    assert isinstance(rows, list)
+    assert len(rows) == 1
+    cells = [_cell_content(cell) for cell in rows[0]]
+    rendered_row = " ".join(str(cell) for cell in cells)
+    assert "SELECT unfold_table_marker" in rendered_row
+    assert f"/dashboard/runs/{run.pk}/" in rendered_row
+
+    assert "trend_chart" in response.context
+    chart_raw = response.context["trend_chart"]
+    assert isinstance(chart_raw, str)
+    chart = json.loads(chart_raw)
+    assert {"labels", "datasets"} <= set(chart)
+    assert isinstance(chart["labels"], list)
+    assert isinstance(chart["datasets"], list)
+    day_label = timezone.localdate(run.created_at).isoformat()
+    assert any(day_label in str(label) for label in chart["labels"])
+    assert any(1 in dataset.get("data", []) for dataset in chart["datasets"])
