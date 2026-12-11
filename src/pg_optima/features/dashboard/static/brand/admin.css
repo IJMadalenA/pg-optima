@@ -1,0 +1,57 @@
+:root {
+    --pg-blue: #336791;
+    --pg-blue-dark: #0064a5;
+    --pg-blue-light: #008bb9;
+    --pg-orange: #d24b03;
+    --pg-orange-light: #f26522;
+    --pg-grey-dark: #585858;
+    --pg-grey: #666666;
+    --pg-grey-light: #848484;
+}
+
+/* Unfold renders both an outer and an inner sidebar; both default to bg-base-50. */
+#nav-sidebar,
+#nav-sidebar-inner {
+    background-color: var(--pg-grey-dark);
+}
+
+#nav-sidebar-apps a,
+#nav-sidebar-apps h2 {
+    color: #f5f5f5;
+}
+
+#nav-sidebar-apps a:hover,
+#nav-sidebar-apps h2:hover {
+    color: var(--pg-orange-light);
+}
+
+#nav-sidebar-apps a.active {
+    background-color: var(--pg-blue-dark);
+    color: #ffffff;
+}
+
+#nav-sidebar-inner .group\/navigation-user .text-important {
+    color: #f5f5f5;
+}
+
+#nav-sidebar-inner .group\/navigation-user .text-subtle {
+    color: #d4d4d4;
+}
+
+html.dark #nav-sidebar,
+html.dark #nav-sidebar-inner {
+    background-color: #2e2e2e;
+}
+
+/* Unfold 0.112 login does not render SITE_LOGO; paint it above the form instead. */
+.login #login-form::before {
+    content: "";
+    display: block;
+    height: 48px;
+    margin-bottom: 1.5rem;
+    background: url("logo-light.svg") no-repeat left center / contain;
+}
+
+html.dark .login #login-form::before {
+    background-image: url("logo-dark.svg");
+}

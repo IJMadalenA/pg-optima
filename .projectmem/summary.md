@@ -30,9 +30,6 @@ Compose.
 - Fase 7: Unfold 0.112.0 no tiene `compressed_fields`; se omite. `list_filter_options` se declara como atributo de instancia en `__init__` (RUF012) en vez de atributo de clase. User/Group usan MRO `BaseUserAdmin, ModelAdmin` y forms de Unfold; no se añaden `unfold.contrib.*`. [src/pg_optima/features/audit_sql/admin.py]
 
 ## Notes
-- New feature: feat: add dashboard views and settings UI [src/pg_optima/features/dashboard/static/dashboard/app.css]
-- New feature: feat: add schema browser and Mermaid ERD [src/pg_optima/core/contracts.py]
-- New feature: feat: style admin with Unfold and lock audit models [src/pg_optima/config/settings.py]
 - Merge: merge: phase 6 local admin dashboard
 - gotcha: Fase 6 añade django-unfold y un mermaid.min.js vendorizado de ~5.6 MB; tras cambiar dependencias o templates hay que reconstruir el contenedor app. El superusuario de verificación (qa_admin) vive solo en app_db; no hay credenciales en el repo. C1/C2/C3/C8 siguen aceptados solo para... [pyproject.toml]
 - Demo local: usuario superusuario `demo` en app_db (password solo en el entorno local, no versionado) y 73 AuditRun de ejemplo repartidos en 14 días. Capturas del panel en docs/assets/screenshots; README las enlaza. Los volúmenes de DB no se versionan. [docs/assets/screenshots]
@@ -40,6 +37,9 @@ Compose.
 - New feature: feat: use unfold components in dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
 - Merge: merge: unfold admin refactor
 - gotcha: `ruff format --check .` falla por 16 `.md` preexistentes de `.opencode/skills/django-unfold`; `ruff format --check src tests` está limpio. No formatear el skill vendorizado. Fase 7 no tiene mutation score: mutmut/cosmic-ray ausentes. [docs/superpowers/plans/2026-12-11-admin-unfold-refactor.md]
+- New feature: feat: add optima orbit brand assets [src/pg_optima/features/dashboard/static/brand/admin.css]
+- New feature: feat: apply postgresql palette to unfold [src/pg_optima/config/settings.py]
+- New feature: feat: apply brand tokens to dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
 
 ## Key files
 - `pricing.py`

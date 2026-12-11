@@ -1,5 +1,9 @@
 # pg-optima
 
+<p align="center"><img src="docs/assets/brand/logo-light.svg" alt="pg-optima — deterministic SQL audit" width="360"></p>
+
+Identidad visual inspirada en PostgreSQL: azul para precisión, naranja para el foco y grises para la estructura.
+
 `pg-optima` es un motor determinista de auditoría y optimización de consultas SQL para
 PostgreSQL. Recibe una consulta de lectura, clasifica su complejidad, extrae metadatos reales
 del catálogo y propone reescrituras o índices. Una propuesta solo se acepta si demuestra
@@ -11,13 +15,13 @@ verificable, y las herramientas puramente generativas no pueden garantizar que e
 resultante devuelva lo mismo. `pg-optima` separa el juicio determinista (AST, sandbox,
 oráculo) de la generación asistida por LLM.
 
-![Dashboard de pg-optima](docs/assets/screenshots/dashboard.png)
-
 ## Panel local
 
 El panel de operación vive en `/dashboard/` y usa Django Admin + Unfold para autenticación y
 configuración. Muestra runs, hallazgos, errores persistidos, métricas y el esquema con ERD
 Mermaid; la configuración no secreta se guarda en `app_db`. La API key solo se lee del entorno.
+
+![Dashboard de pg-optima](docs/assets/screenshots/dashboard.png)
 
 ```bash
 uv run python manage.py createsuperuser
