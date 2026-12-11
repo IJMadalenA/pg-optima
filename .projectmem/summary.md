@@ -14,7 +14,7 @@ Compose.
 - [DONE] #0001 Pending: harden local stack (loopback ports, non-root app, django-ninja docs, README security) [docker-compose.yml] (fixed)
 
 ## Decisions
-- LLM access is OpenAI-compatible and fully env-driven (base URL, API key, router/diagnosis/synthesis model IDs). Tests and evals default to FakeLLMProvider; the real provider fails closed on unknown models in pricing.py. [src/pg_optima/infra/llm/]
+- ...1 earlier decision not shown (`pjm search`, or `search_events(query)` via MCP)
 - Phase-0 implementation conventions: project root doubles as Django root with manage.py and src/ layout; TRIVIAL_PASS uses Seq Scan actual_rows > 10000; API is synchronous; sandbox role grants live at the end of sandbox/init/03-seed.sql; structured logs use stdlib logging JSON (no structlog). [docs/03-implementation-plan.md]
 - Fase 0: sandbox_db se aísla en la red Compose `sandbox_net`; app_db solo en `app_net` y app en ambas. Garantiza el requisito de 01-spec.md:137 (sandbox sin acceso de red a app_db) sin cambiar puertos ni servicios. [docker-compose.yml]
 - Docker Compose isolates app_db (app_net) from sandbox_db (sandbox_net); sandbox_db has no network route to app_db, while app joins both networks. Enforces the spec's sandbox isolation requirement. [docker-compose.yml]
@@ -29,9 +29,9 @@ Compose.
 - Fase 6: panel local con Django Admin + django-unfold 0.112.0 y páginas server-rendered que heredan admin/base_site.html. SystemSettings vive en DB solo para valores no secretos; la API key sigue en .env. Mermaid 12.4.1 vendorizado, sin CDN. [src/pg_optima/features/dashboard/]
 - Fase 7: Unfold 0.112.0 no tiene `compressed_fields`; se omite. `list_filter_options` se declara como atributo de instancia en `__init__` (RUF012) en vez de atributo de clase. User/Group usan MRO `BaseUserAdmin, ModelAdmin` y forms de Unfold; no se añaden `unfold.contrib.*`. [src/pg_optima/features/audit_sql/admin.py]
 - Identidad visual: paleta PostgreSQL (azul #336791/#0064A5/#008BB9, naranja #D24B03/#F26522, gris #585858) en Unfold y dashboard; logo Optima Orbit C + slogan `deterministic SQL audit`. El sidebar es gris en ambos temas, por eso SITE_LOGO light/dark usa logo-dark; login pinta logo-light con CSS... [src/pg_optima/config/settings.py]
+- Cierre open-source: licencia MIT, CI en GitHub Actions con jobs quality (unit+estáticos+bandit) e integration (Compose + suite completa + eval fake), y release v0.1.0 con wheel/sdist. El job quality necesita un servicio PostgreSQL en 5433 porque tests/unit/test_dashboard_services.py usa app_db. [.github/workflows/ci.yml]
 
 ## Notes
-- Demo local: usuario superusuario `demo` en app_db (password solo en el entorno local, no versionado) y 73 AuditRun de ejemplo repartidos en 14 días. Capturas del panel en docs/assets/screenshots; README las enlaza. Los volúmenes de DB no se versionan. [docs/assets/screenshots]
 - New feature: feat: polish audit admin with unfold displays [src/pg_optima/features/audit_sql/admin.py]
 - New feature: feat: use unfold components in dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
 - Merge: merge: unfold admin refactor
@@ -41,6 +41,7 @@ Compose.
 - New feature: feat: apply brand tokens to dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
 - Merge: merge: postgresql brand and optima orbit
 - gotcha: `docs/assets/brand/social-preview.png` (1280x640) está listo, pero GitHub no permite subir Social Preview por API; hay que hacerlo desde Settings > Social preview. El resto de la marca (admin, dashboard, favicon, README) es server-side y no depende de CDN. [docs/assets/brand/social-preview.png]
+- Merge: merge: add license and CI
 
 ## Key files
 - `pricing.py`
