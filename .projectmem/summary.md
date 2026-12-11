@@ -29,7 +29,6 @@ Compose.
 - Fase 6: panel local con Django Admin + django-unfold 0.112.0 y páginas server-rendered que heredan admin/base_site.html. SystemSettings vive en DB solo para valores no secretos; la API key sigue en .env. Mermaid 12.4.1 vendorizado, sin CDN. [src/pg_optima/features/dashboard/]
 
 ## Notes
-- Merge: merge: close security and quality audit findings
 - gotcha: deuda post-auditoría en 43b713a: timeout DDL de 5 s en measure_explain con índice (debería 10 s), equivalencia no trivial con `; -- comentario`, check_equivalence sin reset de sesión, TableRef.schema warning y funciones SECURITY DEFINER/extensiones de una BD real sin validar (R8).... [src/pg_optima/infra/postgres/sandbox.py]
 - New feature: feat: add Unfold admin shell and dashboard app [src/pg_optima/config/settings.py]
 - New feature: feat: add dashboard system settings [src/pg_optima/cli/main.py]
@@ -39,6 +38,7 @@ Compose.
 - New feature: feat: style admin with Unfold and lock audit models [src/pg_optima/config/settings.py]
 - Merge: merge: phase 6 local admin dashboard
 - gotcha: Fase 6 añade django-unfold y un mermaid.min.js vendorizado de ~5.6 MB; tras cambiar dependencias o templates hay que reconstruir el contenedor app. El superusuario de verificación (qa_admin) vive solo en app_db; no hay credenciales en el repo. C1/C2/C3/C8 siguen aceptados solo para... [pyproject.toml]
+- Demo local: usuario superusuario `demo` en app_db (password solo en el entorno local, no versionado) y 73 AuditRun de ejemplo repartidos en 14 días. Capturas del panel en docs/assets/screenshots; README las enlaza. Los volúmenes de DB no se versionan. [docs/assets/screenshots]
 
 ## Key files
 - `pricing.py`
