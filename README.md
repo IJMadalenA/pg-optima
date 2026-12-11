@@ -87,6 +87,52 @@ La reducción de tiempo es orientativa: `EXPLAIN ANALYZE` depende de caché y ha
 mediana de tiempo se ha observado en un rango aproximado de 66.7 %–69.4 %. Las medianas de
 buffers y el resto de campos deterministas no cambiaron.
 
+## Panel local (Django Admin + Unfold)
+
+Panel de observabilidad para un único operador, servido solo en loopback. Usa
+Django Admin con el tema Unfold (`django-unfold==0.112.0`) y vistas
+server-rendered que heredan el shell del Admin.
+
+```bash
+docker compose up -d --build app
+docker compose exec -T app python manage.py migrate
+docker compose exec -T app python manage.py createsuperuser
+# Alternativa local:
+uv run python manage.py createsuperuser
+```
+
+Entra por `http://127.0.0.1:8000/admin/login/`; `/` redirige a
+`http://127.0.0.1:8000/dashboard/`. Todas las páginas exigen usuario staff y
+están pensadas para loopback.
+
+| Ruta | Contenido |
+| :--- | :--- |
+| `/dashboard/` | Salud de `app_db`/`sandbox_db`, contadores, coste y tokens, tendencia de 14 días, top 5 consultas lentas y últimas runs. |
+| `/dashboard/runs/` | Filtros por estado, ruta, `failure_code`, fechas y texto SQL; paginación de 25. |
+| `/dashboard/runs/<uuid>/` | SQL original y candidata, diff, métricas baseline vs mejor, índices propuestos e iteraciones. |
+| `/dashboard/errors/` | Runs fallidas e iteraciones con `failure_code`; solo datos persistidos, sin logs. |
+| `/dashboard/schema/` | Tablas, columnas, índices y claves foráneas del sandbox, más ERD Mermaid generado localmente. |
+| `/dashboard/settings/` | Edición de la configuración no secreta. |
+
+`/admin/` expone usuarios y grupos, y los modelos de auditoría en solo lectura.
+`SystemSettings` (fila única en `app_db`) sobrescribe `.env` para el siguiente
+run: modelos, `llm_base_url`, presupuesto, timeouts y `max_iterations` (1–5). La
+API key no se muestra ni se guarda: solo se lee `PGOPTIMA_LLM_API_KEY` y la
+página indica si está configurada. En la API, `max_iterations` es opcional; si
+se omite, se usa el valor efectivo. No hay caché: guardar aplica los valores en
+la siguiente ejecución.
+
+Para poblar el panel:
+
+```bash
+uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake
+```
+
+Mermaid v12.4.1 está vendorizado en `static/dashboard/vendor/` (sin CDN) y el
+texto `erDiagram` queda visible como fallback. El panel no cambia el alcance de
+seguridad: C1/C2/C3/C8 siguen aceptados solo para local/loopback. Ver
+[ADR 004](docs/adr/004-local-admin-dashboard.md).
+
 ## Seguridad y límites
 
 - **Sandbox aislado:** las consultas se ejecutan en `sandbox_db`, separado de `app_db` y sin
@@ -135,3 +181,4 @@ uv run python manage.py makemigrations --check --dry-run
 - [ADR 001: compuerta SQL fail-closed](docs/adr/001-sql-guard-fail-closed.md)
 - [ADR 002: equivalencia exacta y rollback](docs/adr/002-exact-equivalence-and-rollback.md)
 - [ADR 003: proveedor fake determinista y presupuesto](docs/adr/003-deterministic-fake-provider-budget.md)
+- [ADR 004: panel local de administración y dashboard](docs/adr/004-local-admin-dashboard.md)
