@@ -1,6 +1,6 @@
 # pg-optima
 
-![Logotipo de pg-optima: órbita azul con núcleo naranja](docs/assets/brand/logo-light.svg)
+<p align="center"><img src="docs/assets/brand/logo-light.svg" alt="pg-optima — deterministic SQL audit" width="360"></p>
 
 Identidad visual inspirada en PostgreSQL: azul para precisión, naranja para el foco y grises para la estructura.
 
@@ -14,8 +14,6 @@ El problema que resuelve es doble: los equipos reciben consultas lentas sin un d
 verificable, y las herramientas puramente generativas no pueden garantizar que el SQL
 resultante devuelva lo mismo. `pg-optima` separa el juicio determinista (AST, sandbox,
 oráculo) de la generación asistida por LLM.
-
-![Dashboard de pg-optima](docs/assets/screenshots/dashboard.png)
 
 ## Panel local
 
