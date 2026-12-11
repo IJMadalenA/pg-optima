@@ -12,12 +12,19 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from pg_optima.composition import executor_scope
 from pg_optima.config.env import get_settings
-from pg_optima.core.contracts import AuditStatus, RouteDecision
+from pg_optima.core.contracts import AuditStatus, RouteDecision, SchemaSnapshot
 from pg_optima.features.audit_sql.models import AuditRun
 
 from .forms import SystemSettingsForm
 from .models import SystemSettings
-from .services import dashboard_summary, error_rows, run_metrics, sql_diff, top_slow_runs
+from .services import (
+    dashboard_summary,
+    error_rows,
+    run_metrics,
+    schema_mermaid,
+    sql_diff,
+    top_slow_runs,
+)
 
 
 def _render(request: HttpRequest, template: str, **extra: Any) -> HttpResponse:
@@ -165,12 +172,34 @@ def settings_view(request: HttpRequest) -> HttpResponse:
 
 @staff_member_required
 def schema_view(request: HttpRequest) -> HttpResponse:
+    tables: list[str] = []
+    selected: str | None = None
+    snapshot: SchemaSnapshot | None = None
+    mermaid_source = ""
+    schema_error: str | None = None
+    try:
+        with executor_scope() as executor:
+            tables = executor.list_tables()
+            requested = request.GET.get("table") or None
+            if requested is not None and requested not in tables:
+                schema_error = f"Tabla no encontrada: {requested}"
+            else:
+                selected = requested
+            snapshot = executor.introspect_tables([selected] if selected else tables)
+            mermaid_source = schema_mermaid(snapshot)
+    except Exception as exc:
+        tables = []
+        selected = None
+        snapshot = None
+        mermaid_source = ""
+        schema_error = str(exc)
+
     return _render(
         request,
         "dashboard/schema.html",
-        tables=[],
-        selected=None,
-        snapshot=None,
-        mermaid_source="",
-        schema_error=None,
+        tables=tables,
+        selected=selected,
+        snapshot=snapshot,
+        mermaid_source=mermaid_source,
+        schema_error=schema_error,
     )

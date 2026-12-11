@@ -30,7 +30,7 @@ from pg_optima.infra.protocols import (
     LLMProviderError,
     LLMUsage,
     SandboxError,
-    SandboxExecutor,
+    SandboxQueryExecutor,
     SandboxTimeoutError,
 )
 
@@ -199,7 +199,7 @@ class AuditOrchestrator:
     def __init__(
         self,
         provider: LLMProvider,
-        executor: SandboxExecutor,
+        executor: SandboxQueryExecutor,
         repository: AuditRepository,
         settings: Settings,
         logger: logging.Logger | None = None,

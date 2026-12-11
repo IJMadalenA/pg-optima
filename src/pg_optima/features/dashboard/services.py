@@ -1,6 +1,7 @@
 """Dashboard queries and settings resolution."""
 
 import difflib
+import re
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -11,7 +12,7 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from pg_optima.config.env import Settings, get_settings
-from pg_optima.core.contracts import AuditStatus
+from pg_optima.core.contracts import AuditStatus, SchemaSnapshot
 from pg_optima.features.audit_sql.models import AuditIteration, AuditRun
 
 from .models import SystemSettings
@@ -111,3 +112,36 @@ def error_rows() -> dict[str, Any]:
 
 def sql_diff(original: str, candidate: str) -> list[str]:
     return list(difflib.unified_diff(original.splitlines(), candidate.splitlines(), lineterm=""))
+
+
+_IDENTIFIER_UNSAFE = re.compile(r"[^A-Za-z0-9_]")
+
+
+def _mermaid_identifier(value: str) -> str:
+    cleaned = _IDENTIFIER_UNSAFE.sub("_", value.strip())
+    if not cleaned:
+        return "_"
+    if cleaned[0].isdigit():
+        return f"_{cleaned}"
+    return cleaned
+
+
+def schema_mermaid(snapshot: SchemaSnapshot) -> str:
+    """Render a deterministic Mermaid ERD from a schema snapshot."""
+    lines = ["erDiagram"]
+    for table in snapshot.tables:
+        if not table.column_details:
+            continue
+        lines.append(f"  {_mermaid_identifier(table.table_name)} {{")
+        for column in table.column_details:
+            lines.append(
+                f"    {_mermaid_identifier(column.data_type)} {_mermaid_identifier(column.name)}"
+            )
+        lines.append("  }")
+    for table in snapshot.tables:
+        local_table = _mermaid_identifier(table.table_name)
+        for foreign_key in table.foreign_keys:
+            label = "_".join(_mermaid_identifier(column) for column in foreign_key.columns)
+            referenced = _mermaid_identifier(foreign_key.referenced_table)
+            lines.append(f"  {referenced} ||--o{{ {local_table} : {label}")
+    return "\n".join(lines) + "\n"

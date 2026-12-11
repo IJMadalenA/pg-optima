@@ -76,6 +76,24 @@ class PlanMetrics(BaseModel):
         )
 
 
+class ColumnSchema(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    data_type: str
+    nullable: bool
+    default: str | None = None
+
+
+class ForeignKeySchema(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    columns: list[str]
+    referenced_table: str
+    referenced_columns: list[str]
+
+
 class TableSchemaInfo(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -85,6 +103,8 @@ class TableSchemaInfo(BaseModel):
     columns: list[str]
     indexes: list[str]
     key_stats: list[str]
+    column_details: list[ColumnSchema] = Field(default_factory=list)
+    foreign_keys: list[ForeignKeySchema] = Field(default_factory=list)
 
 
 class SchemaSnapshot(BaseModel):

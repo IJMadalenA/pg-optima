@@ -12,7 +12,9 @@ from sqlglot import exp
 
 from pg_optima.config.env import Settings
 from pg_optima.core.contracts import (
+    ColumnSchema,
     EquivalenceResult,
+    ForeignKeySchema,
     PlanMetrics,
     SchemaSnapshot,
     TableSchemaInfo,
@@ -22,9 +24,11 @@ from pg_optima.core.plan_analyzer import analyze_plan
 from pg_optima.core.sql_guard import validate_input_sql
 from pg_optima.infra.postgres.queries import (
     COLUMNS_SQL,
+    FOREIGN_KEYS_SQL,
     INDEXES_SQL,
     RELATIONS_SQL,
     STATS_SQL,
+    TABLES_SQL,
 )
 from pg_optima.infra.protocols import (
     SandboxError,
@@ -167,6 +171,14 @@ class PostgresSandboxExecutor:
         connection.execute("SELECT set_config('lock_timeout', %s, true)", (str(timeout_ms),))
         connection.execute("SELECT set_config('search_path', 'pg_catalog, public', true)")
 
+    def list_tables(self) -> list[str]:
+        try:
+            with self._borrow(self._ro_pool) as connection:
+                rows = connection.execute(TABLES_SQL).fetchall()
+        except psycopg.Error as exc:
+            raise translate_psycopg_error(exc) from None
+        return [str(row[0]) for row in rows]
+
     def introspect_tables(self, table_names: list[str]) -> SchemaSnapshot:
         if not table_names:
             return SchemaSnapshot(tables=[])
@@ -177,15 +189,26 @@ class PostgresSandboxExecutor:
                 columns = connection.execute(COLUMNS_SQL, (names,)).fetchall()
                 indexes = connection.execute(INDEXES_SQL, (names,)).fetchall()
                 stats = connection.execute(STATS_SQL, (names,)).fetchall()
+                foreign_keys = connection.execute(FOREIGN_KEYS_SQL, (names,)).fetchall()
         except psycopg.Error as exc:
             raise translate_psycopg_error(exc) from None
 
         column_map: dict[str, list[str]] = {}
-        for relname, attname, format_type, attnotnull, _attnum in columns:
+        detail_map: dict[str, list[ColumnSchema]] = {}
+        for relname, attname, format_type, attnotnull, default_expr, _attnum in columns:
             definition = f"{attname} {format_type}"
             if attnotnull:
                 definition += " NOT NULL"
-            column_map.setdefault(str(relname), []).append(definition)
+            table_name = str(relname)
+            column_map.setdefault(table_name, []).append(definition)
+            detail_map.setdefault(table_name, []).append(
+                ColumnSchema(
+                    name=str(attname),
+                    data_type=str(format_type),
+                    nullable=not attnotnull,
+                    default=None if default_expr is None else str(default_expr),
+                )
+            )
 
         index_map: dict[str, list[str]] = {}
         for relname, _indexname, indexdef in indexes:
@@ -197,6 +220,33 @@ class PostgresSandboxExecutor:
                 f"{attname} n_distinct={n_distinct} null_frac={null_frac}"
             )
 
+        fk_groups: dict[tuple[str, str, str], dict[str, list[str]]] = {}
+        for (
+            relname,
+            conname,
+            column_name,
+            referenced_table,
+            referenced_column,
+            _ordinality,
+        ) in foreign_keys:
+            group = fk_groups.setdefault(
+                (str(relname), str(conname), str(referenced_table)),
+                {"columns": [], "referenced_columns": []},
+            )
+            group["columns"].append(str(column_name))
+            group["referenced_columns"].append(str(referenced_column))
+
+        foreign_key_map: dict[str, list[ForeignKeySchema]] = {}
+        for (relname, conname, referenced_table), group in fk_groups.items():
+            foreign_key_map.setdefault(relname, []).append(
+                ForeignKeySchema(
+                    name=conname,
+                    columns=group["columns"],
+                    referenced_table=referenced_table,
+                    referenced_columns=group["referenced_columns"],
+                )
+            )
+
         tables = [
             TableSchemaInfo(
                 table_name=str(relname),
@@ -205,6 +255,8 @@ class PostgresSandboxExecutor:
                 columns=column_map.get(str(relname), []),
                 indexes=index_map.get(str(relname), []),
                 key_stats=stats_map.get(str(relname), []),
+                column_details=detail_map.get(str(relname), []),
+                foreign_keys=foreign_key_map.get(str(relname), []),
             )
             for relname, reltuples, total_size in relations
         ]

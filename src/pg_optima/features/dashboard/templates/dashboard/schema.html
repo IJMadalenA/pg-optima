@@ -1,7 +1,108 @@
 {% extends "dashboard/base.html" %}
+{% load static %}
 
 {% block dashboard_content %}
     <h1>Esquema</h1>
-    <p>La inspección de esquema estará disponible en la siguiente fase.</p>
-    {% if schema_error %}<p class="dashboard-error">{{ schema_error }}</p>{% endif %}
+    {% if schema_error %}<div class="dashboard-error">{{ schema_error }}</div>{% endif %}
+
+    <section class="schema-tables">
+        <h2>Tablas</h2>
+        {% if tables %}
+            <ul>
+                {% for table_name in tables %}
+                    <li>
+                        {% if table_name == selected %}
+                            <a href="?table={{ table_name|urlencode }}" class="selected" data-selected-table="{{ table_name }}">{{ table_name }}</a>
+                        {% else %}
+                            <a href="?table={{ table_name|urlencode }}">{{ table_name }}</a>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No hay tablas disponibles.</p>
+        {% endif %}
+    </section>
+
+    {% if selected and snapshot %}
+        {% for table in snapshot.tables %}
+            <section class="schema-detail">
+                <h2>{{ table.table_name }}</h2>
+                <p>
+                    Filas estimadas: {{ table.estimated_rows }} ·
+                    Tamaño: {{ table.total_size_bytes }} bytes
+                </p>
+
+                <h3>Columnas</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Columna</th>
+                            <th>Tipo</th>
+                            <th>Nulable</th>
+                            <th>Default</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for column in table.column_details %}
+                            <tr>
+                                <td>{{ column.name }}</td>
+                                <td>{{ column.data_type }}</td>
+                                <td>{% if column.nullable %}sí{% else %}no{% endif %}</td>
+                                <td>{{ column.default|default:"—" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% if table.indexes %}
+                    <h3>Índices</h3>
+                    <ul>
+                        {% for index in table.indexes %}
+                            <li>{{ index }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if table.foreign_keys %}
+                    <h3>Claves foráneas</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Nombre</th>
+                                <th>Columnas</th>
+                                <th>Tabla referenciada</th>
+                                <th>Columnas referenciadas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for foreign_key in table.foreign_keys %}
+                                <tr>
+                                    <td>{{ foreign_key.name }}</td>
+                                    <td>{{ foreign_key.columns|join:", " }}</td>
+                                    <td>{{ foreign_key.referenced_table }}</td>
+                                    <td>{{ foreign_key.referenced_columns|join:", " }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+            </section>
+        {% endfor %}
+    {% endif %}
+
+    <section class="schema-erd">
+        <h2>Diagrama ER</h2>
+        <pre class="mermaid">{{ mermaid_source }}</pre>
+        <p class="mermaid-fallback">
+            Si el diagrama no se renderiza, el texto Mermaid anterior sigue siendo la fuente.
+        </p>
+    </section>
+
+    <script src="{% static 'dashboard/vendor/mermaid.min.js' %}"></script>
+    <script>
+        if (window.mermaid) {
+            window.mermaid.initialize({ startOnLoad: true });
+        }
+    </script>
 {% endblock %}
