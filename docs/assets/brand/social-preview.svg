@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="pg-optima — deterministic SQL audit">
+  <rect width="1280" height="640" fill="#F4F5F7"/>
+  <g transform="translate(120 230) scale(2.8125)">
+    <rect width="64" height="64" rx="15" fill="#336791"/>
+    <circle cx="32" cy="32" r="15" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+    <circle cx="32" cy="32" r="5" fill="#F26522"/>
+    <path d="M32 17V10M47 32H54M32 47V54M17 32H10" stroke="#008BB9" stroke-width="4" stroke-linecap="round"/>
+    <path d="M42 22L31 31" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+    <path d="M22 42L33 33" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <text x="380" y="355" font-family="ui-sans-serif, system-ui, sans-serif" font-size="96" font-weight="800" fill="#585858">pg<tspan fill="#D24B03">-</tspan>optima</text>
+  <text x="386" y="415" font-family="ui-sans-serif, system-ui, sans-serif" font-size="24" letter-spacing="5" fill="#848484">DETERMINISTIC SQL AUDIT</text>
+</svg>
