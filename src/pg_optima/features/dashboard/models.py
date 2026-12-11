@@ -43,6 +43,10 @@ class SystemSettings(models.Model):
     )
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        verbose_name = "System settings"
+        verbose_name_plural = "System settings"
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.pk = 1  # ty: ignore[invalid-assignment]
         super().save(*args, **kwargs)

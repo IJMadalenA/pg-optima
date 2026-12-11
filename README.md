@@ -11,6 +11,30 @@ verificable, y las herramientas puramente generativas no pueden garantizar que e
 resultante devuelva lo mismo. `pg-optima` separa el juicio determinista (AST, sandbox,
 oráculo) de la generación asistida por LLM.
 
+![Dashboard de pg-optima](docs/assets/screenshots/dashboard.png)
+
+## Panel local
+
+El panel de operación vive en `/dashboard/` y usa Django Admin + Unfold para autenticación y
+configuración. Muestra runs, hallazgos, errores persistidos, métricas y el esquema con ERD
+Mermaid; la configuración no secreta se guarda en `app_db`. La API key solo se lee del entorno.
+
+```bash
+uv run python manage.py createsuperuser
+```
+
+Las capturas usan datos de demostración locales; las credenciales y los volúmenes no se
+versionan.
+
+| Hallazgos | Detalle de run |
+| :---: | :---: |
+| ![Hallazgos](docs/assets/screenshots/runs.png) | ![Detalle](docs/assets/screenshots/run-detail.png) |
+| **Errores** | **Esquema** |
+| ![Errores](docs/assets/screenshots/errors.png) | ![Esquema](docs/assets/screenshots/schema.png) |
+| **Configuración** | **Admin** |
+| ![Configuración](docs/assets/screenshots/settings.png) | ![Admin](docs/assets/screenshots/admin.png) |
+
+
 ## Patrones agénticos
 
 1. **Routing:** una compuerta AST con `sqlglot` rechaza SQL inseguro o inválido sin gastar

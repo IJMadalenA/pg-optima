@@ -35,30 +35,32 @@
         <button type="submit">Filtrar</button>
     </form>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Fecha</th><th>Estado</th><th>Ruta</th>
-                <th>Buffers %</th><th>Tiempo %</th><th>Coste</th><th>Duración ms</th><th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for run in page_obj %}
+    <div class="dashboard-table-wrap">
+        <table>
+            <thead>
                 <tr>
-                    <td>{{ run.created_at }}</td>
-                    <td>{{ run.status }}</td>
-                    <td>{{ run.route }}</td>
-                    <td>{{ run.buffer_reduction_pct|default_if_none:"-" }}</td>
-                    <td>{{ run.time_reduction_pct|default_if_none:"-" }}</td>
-                    <td>{{ run.estimated_cost_usd }}</td>
-                    <td>{{ run.total_latency_ms }}</td>
-                    <td><a href="{% url 'dashboard:run_detail' run.pk %}">Ver</a></td>
+                    <th>Fecha</th><th>Estado</th><th>Ruta</th>
+                    <th>Buffers %</th><th>Tiempo %</th><th>Coste</th><th>Duración ms</th><th></th>
                 </tr>
-            {% empty %}
-                <tr><td colspan="8">No hay runs con estos filtros.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                {% for run in page_obj %}
+                    <tr>
+                        <td>{{ run.created_at|date:"M d, H:i" }}</td>
+                        <td>{{ run.status }}</td>
+                        <td>{{ run.route }}</td>
+                        <td>{{ run.buffer_reduction_pct|default_if_none:"-"|floatformat:2 }}</td>
+                        <td>{{ run.time_reduction_pct|default_if_none:"-"|floatformat:2 }}</td>
+                        <td>{{ run.estimated_cost_usd }}</td>
+                        <td>{{ run.total_latency_ms }}</td>
+                        <td><a href="{% url 'dashboard:run_detail' run.pk %}">Ver</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8">No hay runs con estos filtros.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 
     {% if page_obj.paginator.num_pages > 1 %}
         <nav class="dashboard-pagination">

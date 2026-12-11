@@ -38,8 +38,8 @@
             </tr>
         </tbody>
     </table>
-    <p>Reducción de buffers: {{ metrics.buffer_reduction_pct|default_if_none:"-" }}% ·
-        Reducción de tiempo: {{ metrics.time_reduction_pct|default_if_none:"-" }}%</p>
+    <p>Reducción de buffers: {{ metrics.buffer_reduction_pct|floatformat:2 }}% ·
+        Reducción de tiempo: {{ metrics.time_reduction_pct|floatformat:2 }}%</p>
 
     {% if run.best_proposed_indexes %}
         <section class="dashboard-warning">
