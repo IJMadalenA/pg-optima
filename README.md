@@ -9,6 +9,10 @@
 
 <p align="center"><strong>deterministic SQL audit</strong> · PostgreSQL · Django · Unfold</p>
 
+<p align="center">
+  <a href="https://github.com/IJMAdalenA/pg-optima/actions/workflows/ci.yml"><img src="https://github.com/IJMAdalenA/pg-optima/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
 `pg-optima` es un motor determinista de auditoría y optimización de consultas SQL para
 PostgreSQL. Recibe una consulta de lectura, clasifica su complejidad, extrae metadatos reales
 del catálogo y propone reescrituras o índices. Una propuesta solo se acepta si demuestra
@@ -243,3 +247,7 @@ uv run python manage.py makemigrations --check --dry-run
 - [ADR 003: proveedor fake determinista y presupuesto](docs/adr/003-deterministic-fake-provider-budget.md)
 - [ADR 004: panel local de administración y dashboard](docs/adr/004-local-admin-dashboard.md)
 - [Diseño de marca PostgreSQL + Optima Orbit](docs/superpowers/specs/2026-12-11-brand-postgresql-palette-design.md)
+
+## Licencia
+
+Distribuido bajo la licencia MIT. Consulta [`LICENSE`](LICENSE).
