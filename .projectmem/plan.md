@@ -40,4 +40,5 @@ _Move completed plans here so the top stays about the future._
 - Fase 5 — Evals y documentación: 18/18 casos, 408 tests, cobertura 92.61 %, 3 ADRs y README profesional; mutación no ejecutada. Merge `3154ada`.
 - Fase 6 — Admin local con Unfold: 624 tests, cobertura 93.56 %, 6 páginas staff 200, Unfold/Mermaid locales, settings DB aplicados al siguiente run, sin fugas de secretos. Merge `54863a1`.
 - Fase 7 — Refactor admin Unfold: 636 tests, cobertura 93.68 %, SystemSettings/User/Group con Unfold, `@display` y filtros en auditoría, componentes Unfold en dashboard, capturas actualizadas. Mutación bloqueada por herramienta ausente. Merge `3709941`.
+- Identidad PostgreSQL + Optima Orbit: 647 tests, cobertura 93.68 %, paleta Unfold/dashboard, logo y favicon SVG, sidebar `#585858`, focus naranja, capturas y social preview. Merge `f67316a`.
 - Auditoría final calidad/seguridad: PASS local sobre `43b713a`; 513 tests, cobertura 92.53 %, C4/C5/C7 cerrados, C1/C2/C3/C8 aceptados solo local/loopback, deuda menor documentada. Merge `41e9407`.

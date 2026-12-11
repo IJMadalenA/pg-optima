@@ -28,10 +28,9 @@ Compose.
 - Auditoría final de calidad y seguridad: PASS solo para local/loopback/sandbox sintético sobre 43b713a. C4/C5/C7 cerrados; C1 (sin auth/rate limit), C2 (DEBUG true), C3 (feedback crudo) y C8 (hardening/CI) quedan aceptados y documentados. No exponer la API ni usar datos reales sin corregirlos. [docs/adr/002-exact-equivalence-and-rollback.md]
 - Fase 6: panel local con Django Admin + django-unfold 0.112.0 y páginas server-rendered que heredan admin/base_site.html. SystemSettings vive en DB solo para valores no secretos; la API key sigue en .env. Mermaid 12.4.1 vendorizado, sin CDN. [src/pg_optima/features/dashboard/]
 - Fase 7: Unfold 0.112.0 no tiene `compressed_fields`; se omite. `list_filter_options` se declara como atributo de instancia en `__init__` (RUF012) en vez de atributo de clase. User/Group usan MRO `BaseUserAdmin, ModelAdmin` y forms de Unfold; no se añaden `unfold.contrib.*`. [src/pg_optima/features/audit_sql/admin.py]
+- Identidad visual: paleta PostgreSQL (azul #336791/#0064A5/#008BB9, naranja #D24B03/#F26522, gris #585858) en Unfold y dashboard; logo Optima Orbit C + slogan `deterministic SQL audit`. El sidebar es gris en ambos temas, por eso SITE_LOGO light/dark usa logo-dark; login pinta logo-light con CSS... [src/pg_optima/config/settings.py]
 
 ## Notes
-- Merge: merge: phase 6 local admin dashboard
-- gotcha: Fase 6 añade django-unfold y un mermaid.min.js vendorizado de ~5.6 MB; tras cambiar dependencias o templates hay que reconstruir el contenedor app. El superusuario de verificación (qa_admin) vive solo en app_db; no hay credenciales en el repo. C1/C2/C3/C8 siguen aceptados solo para... [pyproject.toml]
 - Demo local: usuario superusuario `demo` en app_db (password solo en el entorno local, no versionado) y 73 AuditRun de ejemplo repartidos en 14 días. Capturas del panel en docs/assets/screenshots; README las enlaza. Los volúmenes de DB no se versionan. [docs/assets/screenshots]
 - New feature: feat: polish audit admin with unfold displays [src/pg_optima/features/audit_sql/admin.py]
 - New feature: feat: use unfold components in dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
@@ -40,6 +39,8 @@ Compose.
 - New feature: feat: add optima orbit brand assets [src/pg_optima/features/dashboard/static/brand/admin.css]
 - New feature: feat: apply postgresql palette to unfold [src/pg_optima/config/settings.py]
 - New feature: feat: apply brand tokens to dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
+- Merge: merge: postgresql brand and optima orbit
+- gotcha: `docs/assets/brand/social-preview.png` (1280x640) está listo, pero GitHub no permite subir Social Preview por API; hay que hacerlo desde Settings > Social preview. El resto de la marca (admin, dashboard, favicon, README) es server-side y no depende de CDN. [docs/assets/brand/social-preview.png]
 
 ## Key files
 - `pricing.py`
