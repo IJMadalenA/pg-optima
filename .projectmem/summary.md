@@ -27,18 +27,19 @@ Compose.
 - Fase 5: el runner de evals usa FakeLLMProvider y mide el motor determinista + corpus, no la calidad de un LLM real; el proveedor OpenAI no se ejecutó. Las medianas de tiempo son ruidosas por hardware; buffers y el resto de campos deterministas son la referencia estable. [src/pg_optima/evals/runner.py]
 - Auditoría final de calidad y seguridad: PASS solo para local/loopback/sandbox sintético sobre 43b713a. C4/C5/C7 cerrados; C1 (sin auth/rate limit), C2 (DEBUG true), C3 (feedback crudo) y C8 (hardening/CI) quedan aceptados y documentados. No exponer la API ni usar datos reales sin corregirlos. [docs/adr/002-exact-equivalence-and-rollback.md]
 - Fase 6: panel local con Django Admin + django-unfold 0.112.0 y páginas server-rendered que heredan admin/base_site.html. SystemSettings vive en DB solo para valores no secretos; la API key sigue en .env. Mermaid 12.4.1 vendorizado, sin CDN. [src/pg_optima/features/dashboard/]
+- Fase 7: Unfold 0.112.0 no tiene `compressed_fields`; se omite. `list_filter_options` se declara como atributo de instancia en `__init__` (RUF012) en vez de atributo de clase. User/Group usan MRO `BaseUserAdmin, ModelAdmin` y forms de Unfold; no se añaden `unfold.contrib.*`. [src/pg_optima/features/audit_sql/admin.py]
 
 ## Notes
-- gotcha: deuda post-auditoría en 43b713a: timeout DDL de 5 s en measure_explain con índice (debería 10 s), equivalencia no trivial con `; -- comentario`, check_equivalence sin reset de sesión, TableRef.schema warning y funciones SECURITY DEFINER/extensiones de una BD real sin validar (R8).... [src/pg_optima/infra/postgres/sandbox.py]
-- New feature: feat: add Unfold admin shell and dashboard app [src/pg_optima/config/settings.py]
-- New feature: feat: add dashboard system settings [src/pg_optima/cli/main.py]
-- New feature: feat: add dashboard query services [src/pg_optima/features/dashboard/services.py]
 - New feature: feat: add dashboard views and settings UI [src/pg_optima/features/dashboard/static/dashboard/app.css]
 - New feature: feat: add schema browser and Mermaid ERD [src/pg_optima/core/contracts.py]
 - New feature: feat: style admin with Unfold and lock audit models [src/pg_optima/config/settings.py]
 - Merge: merge: phase 6 local admin dashboard
 - gotcha: Fase 6 añade django-unfold y un mermaid.min.js vendorizado de ~5.6 MB; tras cambiar dependencias o templates hay que reconstruir el contenedor app. El superusuario de verificación (qa_admin) vive solo en app_db; no hay credenciales en el repo. C1/C2/C3/C8 siguen aceptados solo para... [pyproject.toml]
 - Demo local: usuario superusuario `demo` en app_db (password solo en el entorno local, no versionado) y 73 AuditRun de ejemplo repartidos en 14 días. Capturas del panel en docs/assets/screenshots; README las enlaza. Los volúmenes de DB no se versionan. [docs/assets/screenshots]
+- New feature: feat: polish audit admin with unfold displays [src/pg_optima/features/audit_sql/admin.py]
+- New feature: feat: use unfold components in dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
+- Merge: merge: unfold admin refactor
+- gotcha: `ruff format --check .` falla por 16 `.md` preexistentes de `.opencode/skills/django-unfold`; `ruff format --check src tests` está limpio. No formatear el skill vendorizado. Fase 7 no tiene mutation score: mutmut/cosmic-ray ausentes. [docs/superpowers/plans/2026-12-11-admin-unfold-refactor.md]
 
 ## Key files
 - `pricing.py`
