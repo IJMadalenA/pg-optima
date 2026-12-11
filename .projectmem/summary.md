@@ -14,8 +14,7 @@ Compose.
 - [DONE] #0001 Pending: harden local stack (loopback ports, non-root app, django-ninja docs, README security) [docker-compose.yml] (fixed)
 
 ## Decisions
-- ...1 earlier decision not shown (`pjm search`, or `search_events(query)` via MCP)
-- Phase-0 implementation conventions: project root doubles as Django root with manage.py and src/ layout; TRIVIAL_PASS uses Seq Scan actual_rows > 10000; API is synchronous; sandbox role grants live at the end of sandbox/init/03-seed.sql; structured logs use stdlib logging JSON (no structlog). [docs/03-implementation-plan.md]
+- ...2 earlier decisions not shown (`pjm search`, or `search_events(query)` via MCP)
 - Fase 0: sandbox_db se aísla en la red Compose `sandbox_net`; app_db solo en `app_net` y app en ambas. Garantiza el requisito de 01-spec.md:137 (sandbox sin acceso de red a app_db) sin cambiar puertos ni servicios. [docker-compose.yml]
 - Docker Compose isolates app_db (app_net) from sandbox_db (sandbox_net); sandbox_db has no network route to app_db, while app joins both networks. Enforces the spec's sandbox isolation requirement. [docker-compose.yml]
 - Static docs assets: register django.contrib.staticfiles.views.serve unconditionally at ^static/(?P<path>.*)$ instead of staticfiles_urlpatterns(), because pytest-django forces DEBUG=False at import and django.conf.urls.static.static() then returns [] (route absent; @override_settings(DEBUG=True)... [src/pg_optima/config/urls.py:6]
@@ -30,9 +29,9 @@ Compose.
 - Fase 7: Unfold 0.112.0 no tiene `compressed_fields`; se omite. `list_filter_options` se declara como atributo de instancia en `__init__` (RUF012) en vez de atributo de clase. User/Group usan MRO `BaseUserAdmin, ModelAdmin` y forms de Unfold; no se añaden `unfold.contrib.*`. [src/pg_optima/features/audit_sql/admin.py]
 - Identidad visual: paleta PostgreSQL (azul #336791/#0064A5/#008BB9, naranja #D24B03/#F26522, gris #585858) en Unfold y dashboard; logo Optima Orbit C + slogan `deterministic SQL audit`. El sidebar es gris en ambos temas, por eso SITE_LOGO light/dark usa logo-dark; login pinta logo-light con CSS... [src/pg_optima/config/settings.py]
 - Cierre open-source: licencia MIT, CI en GitHub Actions con jobs quality (unit+estáticos+bandit) e integration (Compose + suite completa + eval fake), y release v0.1.0 con wheel/sdist. El job quality necesita un servicio PostgreSQL en 5433 porque tests/unit/test_dashboard_services.py usa app_db. [.github/workflows/ci.yml]
+- Presentación pública: README bilingüe (ES principal, EN espejo), walkthrough GIF, SECURITY.md con reporte privado, Dependabot semanal. Dependabot ignora saltos major de Django porque v0.1.x soporta la línea 5.2 LTS; los patches siguen habilitados. [README.md]
 
 ## Notes
-- New feature: feat: polish audit admin with unfold displays [src/pg_optima/features/audit_sql/admin.py]
 - New feature: feat: use unfold components in dashboard [src/pg_optima/features/dashboard/static/dashboard/app.css]
 - Merge: merge: unfold admin refactor
 - gotcha: `ruff format --check .` falla por 16 `.md` preexistentes de `.opencode/skills/django-unfold`; `ruff format --check src tests` está limpio. No formatear el skill vendorizado. Fase 7 no tiene mutation score: mutmut/cosmic-ray ausentes. [docs/superpowers/plans/2026-12-11-admin-unfold-refactor.md]
@@ -42,6 +41,7 @@ Compose.
 - Merge: merge: postgresql brand and optima orbit
 - gotcha: `docs/assets/brand/social-preview.png` (1280x640) está listo, pero GitHub no permite subir Social Preview por API; hay que hacerlo desde Settings > Social preview. El resto de la marca (admin, dashboard, favicon, README) es server-side y no depende de CDN. [docs/assets/brand/social-preview.png]
 - Merge: merge: add license and CI
+- Repositorio publicado: social preview custom subido, repo fijado en el perfil, private vulnerability reporting y vulnerability alerts activados. CI de main verde; release v0.1.0 incluye wheel, sdist, social preview y walkthrough GIF. [.github/workflows/ci.yml]
 
 ## Key files
 - `pricing.py`
