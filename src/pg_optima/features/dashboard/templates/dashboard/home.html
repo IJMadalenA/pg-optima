@@ -1,38 +1,41 @@
 {% extends "dashboard/base.html" %}
+{% load unfold %}
 
 {% block dashboard_content %}
     <h1>Dashboard</h1>
 
-    <section class="dashboard-cards">
-        <article class="dashboard-card">
-            <h2>app_db</h2>
-            <p class="dashboard-health dashboard-health-{{ health.app_db }}">{{ health.app_db }}</p>
-        </article>
-        <article class="dashboard-card">
-            <h2>sandbox_db</h2>
-            <p class="dashboard-health dashboard-health-{{ health.sandbox_db }}">{{ health.sandbox_db }}</p>
-        </article>
-        <article class="dashboard-card">
-            <h2>Runs</h2>
-            <p class="dashboard-number">{{ summary.totals.runs }}</p>
-        </article>
-        <article class="dashboard-card">
-            <h2>Aceptadas</h2>
-            <p class="dashboard-number">{{ summary.totals.accepted }}</p>
-        </article>
-        <article class="dashboard-card">
-            <h2>Fallidas</h2>
-            <p class="dashboard-number">{{ summary.totals.failed }}</p>
-        </article>
-        <article class="dashboard-card">
-            <h2>Coste USD</h2>
-            <p class="dashboard-number">{{ summary.totals.cost_usd }}</p>
-        </article>
-        <article class="dashboard-card">
-            <h2>Tokens</h2>
-            <p class="dashboard-number">{{ summary.totals.tokens }}</p>
-        </article>
-    </section>
+    {% component "unfold/components/container.html" %}
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {% component "unfold/components/card.html" %}
+                {% component "unfold/components/text.html" %}app_db{% endcomponent %}
+                {% component "unfold/components/text.html" with class="dashboard-health dashboard-health-"|add:health.app_db %}{{ health.app_db }}{% endcomponent %}
+            {% endcomponent %}
+            {% component "unfold/components/card.html" %}
+                {% component "unfold/components/text.html" %}sandbox_db{% endcomponent %}
+                {% component "unfold/components/text.html" with class="dashboard-health dashboard-health-"|add:health.sandbox_db %}{{ health.sandbox_db }}{% endcomponent %}
+            {% endcomponent %}
+            {% component "unfold/components/card.html" %}
+                {% component "unfold/components/text.html" %}Runs{% endcomponent %}
+                {% component "unfold/components/title.html" %}{{ summary.totals.runs }}{% endcomponent %}
+            {% endcomponent %}
+            {% component "unfold/components/card.html" %}
+                {% component "unfold/components/text.html" %}Aceptadas{% endcomponent %}
+                {% component "unfold/components/title.html" %}{{ summary.totals.accepted }}{% endcomponent %}
+            {% endcomponent %}
+            {% component "unfold/components/card.html" %}
+                {% component "unfold/components/text.html" %}Fallidas{% endcomponent %}
+                {% component "unfold/components/title.html" %}{{ summary.totals.failed }}{% endcomponent %}
+            {% endcomponent %}
+            {% component "unfold/components/card.html" %}
+                {% component "unfold/components/text.html" %}Coste USD{% endcomponent %}
+                {% component "unfold/components/title.html" %}{{ summary.totals.cost_usd }}{% endcomponent %}
+            {% endcomponent %}
+            {% component "unfold/components/card.html" %}
+                {% component "unfold/components/text.html" %}Tokens{% endcomponent %}
+                {% component "unfold/components/title.html" %}{{ summary.totals.tokens }}{% endcomponent %}
+            {% endcomponent %}
+        </div>
+    {% endcomponent %}
 
     {% if summary.totals.runs == 0 %}
         <section class="dashboard-empty">
@@ -43,9 +46,7 @@
     {% else %}
         <section>
             <h2>Tendencia (últimos 14 días)</h2>
-            <svg class="dashboard-trend" viewBox="0 0 600 120" role="img" aria-label="Runs por día">
-                <polyline points="{{ trend_points }}" fill="none" stroke="currentColor" stroke-width="2"></polyline>
-            </svg>
+            {% component "unfold/components/chart/line.html" with data=trend_chart height="300" %}{% endcomponent %}
             <table>
                 <thead><tr><th>Día</th><th>Total</th><th>Aceptadas</th><th>Fallidas</th></tr></thead>
                 <tbody>
@@ -82,19 +83,7 @@
 
         <section>
             <h2>Últimos runs</h2>
-            <table>
-                <thead><tr><th>Fecha</th><th>Estado</th><th>Ruta</th><th>SQL</th></tr></thead>
-                <tbody>
-                    {% for run in summary.recent_runs %}
-                        <tr>
-                            <td>{{ run.created_at }}</td>
-                            <td>{{ run.status }}</td>
-                            <td>{{ run.route }}</td>
-                            <td><a href="{% url 'dashboard:run_detail' run.pk %}">{{ run.original_sql|truncatechars:80 }}</a></td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            {% component "unfold/components/table.html" with table=recent_runs_table %}{% endcomponent %}
         </section>
 
         <section>

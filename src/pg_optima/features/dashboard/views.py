@@ -1,5 +1,6 @@
 """Dashboard views."""
 
+import json
 from datetime import date
 from typing import Any
 
@@ -9,6 +10,9 @@ from django.core.paginator import Paginator
 from django.db import connection
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.html import format_html
+from django.utils.text import Truncator
 
 from pg_optima.composition import executor_scope
 from pg_optima.config.env import get_settings
@@ -52,15 +56,31 @@ def _health() -> dict[str, str]:
     return {"app_db": app_db, "sandbox_db": sandbox_db}
 
 
-def _trend_points(trend: list[dict[str, Any]]) -> str:
-    if not trend:
-        return ""
-    width, height = 600, 120
-    peak = max(entry["total"] for entry in trend) or 1
-    step = width / max(len(trend) - 1, 1)
-    return " ".join(
-        f"{index * step:.1f},{height - entry['total'] / peak * height:.1f}"
-        for index, entry in enumerate(trend)
+def _recent_runs_table(runs: list[AuditRun]) -> dict[str, Any]:
+    return {
+        "headers": ["Fecha", "Estado", "Ruta", "SQL"],
+        "rows": [
+            [
+                run.created_at,
+                run.status,
+                run.route or "—",
+                format_html(
+                    '<a href="{}">{}</a>',
+                    reverse("dashboard:run_detail", args=[run.pk]),
+                    Truncator(run.original_sql).chars(80),
+                ),
+            ]
+            for run in runs
+        ],
+    }
+
+
+def _trend_chart(trend: list[dict[str, Any]]) -> str:
+    return json.dumps(
+        {
+            "labels": [entry["day"].isoformat() for entry in trend],
+            "datasets": [{"label": "Runs", "data": [entry["total"] for entry in trend]}],
+        }
     )
 
 
@@ -73,7 +93,8 @@ def home(request: HttpRequest) -> HttpResponse:
         summary=summary,
         top_slow=top_slow_runs(),
         health=_health(),
-        trend_points=_trend_points(summary["trend"]),
+        recent_runs_table=_recent_runs_table(summary["recent_runs"]),
+        trend_chart=_trend_chart(summary["trend"]),
     )
 
 
