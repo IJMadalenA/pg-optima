@@ -10,6 +10,10 @@
 <p align="center"><strong>deterministic SQL audit</strong> · PostgreSQL · Django · Unfold</p>
 
 <p align="center">
+  <a href="README.en.md">English</a> · <strong>Español</strong>
+</p>
+
+<p align="center">
   <a href="https://github.com/IJMAdalenA/pg-optima/actions/workflows/ci.yml"><img src="https://github.com/IJMAdalenA/pg-optima/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
@@ -23,6 +27,10 @@ El problema que resuelve es doble: los equipos reciben consultas lentas sin un d
 verificable, y las herramientas puramente generativas no pueden garantizar que el SQL
 resultante devuelva lo mismo. `pg-optima` separa el juicio determinista (AST, sandbox,
 oráculo) de la generación asistida por LLM.
+
+<p align="center">
+  <img src="docs/assets/walkthrough/pg-optima-walkthrough.gif" alt="Recorrido por el dashboard y el detalle de una auditoría" width="100%">
+</p>
 
 ## Estado
 
@@ -84,7 +92,7 @@ configuración no secreta se guarda en `app_db`. La API key solo se lee del ento
 uv run python manage.py createsuperuser
 ```
 
-Las capturas usan datos de demostración locales; las credenciales y los volúmenes no se
+Las capturas usan datos de ejemplo locales; las credenciales y los volúmenes no se
 versionan.
 
 | Hallazgos | Detalle de run |
@@ -198,6 +206,9 @@ buffers y el resto de campos deterministas no cambiaron.
 
 ## Seguridad y límites
 
+La política de reporte y el modelo de despliegue están en [`SECURITY.md`](SECURITY.md).
+No expongas este stack a una red no confiable.
+
 - **Sandbox aislado:** las consultas se ejecutan en `sandbox_db`, separado de `app_db` y sin
   acceso a producción.
 - **Roles sin privilegios:** `sandbox_ro` solo puede leer; `sandbox_ddl` puede crear índices
@@ -242,6 +253,7 @@ uv run python manage.py makemigrations --check --dry-run
 - [Arquitectura](docs/02-architecture.md)
 - [Plan de implementación](docs/03-implementation-plan.md)
 - [Decisiones (ADR)](docs/04-decisions.md)
+- [Política de seguridad](SECURITY.md)
 - [ADR 001: compuerta SQL fail-closed](docs/adr/001-sql-guard-fail-closed.md)
 - [ADR 002: equivalencia exacta y rollback](docs/adr/002-exact-equivalence-and-rollback.md)
 - [ADR 003: proveedor fake determinista y presupuesto](docs/adr/003-deterministic-fake-provider-budget.md)
