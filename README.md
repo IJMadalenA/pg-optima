@@ -1,8 +1,13 @@
 # pg-optima
 
-<p align="center"><img src="docs/assets/brand/logo-light.svg" alt="pg-optima — deterministic SQL audit" width="360"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/logo-dark.svg">
+    <img src="docs/assets/brand/logo-light.svg" alt="pg-optima — deterministic SQL audit" width="360">
+  </picture>
+</p>
 
-Identidad visual inspirada en PostgreSQL: azul para precisión, naranja para el foco y grises para la estructura.
+<p align="center"><strong>deterministic SQL audit</strong> · PostgreSQL · Django · Unfold</p>
 
 `pg-optima` es un motor determinista de auditoría y optimización de consultas SQL para
 PostgreSQL. Recibe una consulta de lectura, clasifica su complejidad, extrae metadatos reales
@@ -15,11 +20,59 @@ verificable, y las herramientas puramente generativas no pueden garantizar que e
 resultante devuelva lo mismo. `pg-optima` separa el juicio determinista (AST, sandbox,
 oráculo) de la generación asistida por LLM.
 
+## Estado
+
+- **647 tests** y **93.68 %** de cobertura.
+- **18/18** casos de evaluación; `route_accuracy` y `status_accuracy` al 100 %.
+- Reducción mediana: **−66.47 % buffers**, **−66.92 % tiempo** (orientativo según hardware).
+- `ruff`, `format`, `ty`, `prek` y `bandit` limpios; SAST sin hallazgos.
+- Dataset, reporte y runner reproducibles sin API key: `--provider fake`.
+- Panel local server-rendered, sin SPA, sin CDN y sin telemetría.
+
+## Qué incluye
+
+- **Compuerta SQL fail-closed:** `sqlglot` rechaza multi-sentencia, DML/DDL, `COPY`,
+  transacciones, locks, `SELECT INTO`, funciones peligrosas y NUL antes de gastar tokens.
+- **Sandbox PostgreSQL aislado:** `sandbox_db` en su propia red, roles `sandbox_ro` y
+  `sandbox_ddl`, timeouts y `ROLLBACK` obligatorio al crear índices temporales.
+- **Equivalencia exacta:** `EXCEPT ALL` bidireccional y verificación posicional con
+  `ROW_NUMBER` cuando hay `ORDER BY`; `LIMIT` sin orden determinista se marca y no se acepta
+  por recuento de filas.
+- **Bucle LLM acotado:** router, diagnóstico y síntesis con contratos Pydantic estrictos,
+  proveedor OpenAI-compatible, `FakeLLMProvider` determinista y presupuesto de 16 000 tokens /
+  0.15 USD por ejecución.
+- **API y CLI:** Django-Ninja para `health`, `audits`, docs y OpenAPI; Typer para `audit`,
+  `inspect-schema`, `eval` y `version`.
+- **Panel de operación:** Django Admin + Unfold, dashboard de runs, errores persistidos,
+  esquema/ERD Mermaid local, configuración no secreta en `app_db` y API key solo en entorno.
+- **Evaluaciones:** 18 casos versionados que cubren seguridad, triviales, reescrituras,
+  índices y trampas; métricas agregadas en `evals/report.json`.
+
+## Identidad
+
+La identidad parte de la paleta de PostgreSQL y del símbolo **Optima Orbit**: una órbita azul
+con núcleo naranja. El wordmark usa `pg-optima` y el slogan **deterministic SQL audit**.
+
+| Rol | Color |
+| :--- | :--- |
+| Azul principal | `#336791` |
+| Azul oscuro | `#0064A5` |
+| Azul claro | `#008BB9` |
+| Gris estructural | `#585858` |
+| Naranja de foco | `#D24B03` / `#F26522` |
+
+El azul se usa para navegación y acciones; el naranja se reserva para marca y foco. Los
+estados conservan verde/ámbar/rojo para no confundir semántica con identidad. Los assets SVG
+viven en [`docs/assets/brand/`](docs/assets/brand/) y en
+[`src/pg_optima/features/dashboard/static/brand/`](src/pg_optima/features/dashboard/static/brand/);
+se sirven localmente, sin CDN ni fuentes externas. El social preview está en
+[`docs/assets/brand/social-preview.png`](docs/assets/brand/social-preview.png).
+
 ## Panel local
 
-El panel de operación vive en `/dashboard/` y usa Django Admin + Unfold para autenticación y
-configuración. Muestra runs, hallazgos, errores persistidos, métricas y el esquema con ERD
-Mermaid; la configuración no secreta se guarda en `app_db`. La API key solo se lee del entorno.
+El panel vive en `/dashboard/` y usa Django Admin + Unfold para autenticación y configuración.
+Muestra runs, hallazgos, errores persistidos, métricas y el esquema con ERD Mermaid; la
+configuración no secreta se guarda en `app_db`. La API key solo se lee del entorno.
 
 ![Dashboard de pg-optima](docs/assets/screenshots/dashboard.png)
 
@@ -38,19 +91,11 @@ versionan.
 | **Configuración** | **Admin** |
 | ![Configuración](docs/assets/screenshots/settings.png) | ![Admin](docs/assets/screenshots/admin.png) |
 
-
-## Patrones agénticos
-
-1. **Routing:** una compuerta AST con `sqlglot` rechaza SQL inseguro o inválido sin gastar
-   tokens; una medición base cortocircuita consultas ya óptimas (`TRIVIAL_PASS`). Solo lo que
-   supera ambas barreras se envía al clasificador ligero (`REWRITE_ONLY` o
-   `INDEX_ADVISORY`).
-2. **Prompt Chaining:** el flujo se divide en extracción determinista de esquema, diagnóstico
-   estructurado y síntesis de la candidata. Cada paso usa contratos Pydantic estrictos y
-   recibe únicamente el contexto que necesita.
-3. **Evaluator-Optimizer:** cada candidata pasa por validación AST, ejecución aislada,
-   equivalencia exacta y medición de mejora. Si falla, el feedback estructurado vuelve a la
-   siguiente iteración, hasta un máximo configurable.
+El refactor de Unfold unifica el shell: `SystemSettings`, `User` y `Group` usan las clases de
+Unfold; auditoría es read-only con etiquetas de estado/ruta y filtros horizontales; el
+dashboard usa componentes oficiales (`container`, `card`, `text`, `title`, `table` y chart
+`line`). El detalle completo está en [`docs/adr/004-local-admin-dashboard.md`](docs/adr/004-local-admin-dashboard.md)
+y en la [spec de marca](docs/superpowers/specs/2026-12-11-brand-postgresql-palette-design.md).
 
 ## Arquitectura
 
@@ -58,33 +103,65 @@ versionan.
 flowchart LR
     CLI["CLI (Typer)"] --> COMP["Composición"]
     API["API (Django-Ninja)"] --> COMP
+    ADMIN["Admin + Unfold"] --> DASH["Dashboard server-rendered"]
+    DASH --> REPO["Persistencia"]
+    DASH --> SB[("sandbox_db\nPostgreSQL aislado")]
     COMP --> ORQ["Orquestador"]
     ORQ --> CORE["Core puro\n(sqlglot, plan, presupuesto)"]
     ORQ --> LLM["LLM Provider\nopenai | fake"]
-    ORQ --> SB[("sandbox_db\nPostgreSQL aislado")]
-    ORQ --> REPO["Persistencia"]
+    ORQ --> SB
+    ORQ --> REPO
     REPO --> APP[("app_db\nPostgreSQL")]
 ```
 
 El núcleo (`src/pg_optima/core/`) es puro y sin I/O. La capa imperativa inyecta adaptadores
-para LLM, sandbox y repositorio. La CLI y la API comparten los mismos casos de uso.
+para LLM, sandbox y repositorio. La CLI y la API comparten los mismos casos de uso. El panel
+lee el mismo repositorio y el mismo catálogo del sandbox.
 
 ## Arranque rápido
 
-Prerrequisitos: `uv sync` y crear `.env` a partir de `.env.example`.
+Prerrequisitos: `uv`, Docker y Compose.
 
 ```bash
+cp .env.example .env
+uv sync
 docker compose up -d --wait
-uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake
+uv run python manage.py createsuperuser
 ```
 
-El primer comando levanta `app_db`, `sandbox_db` y la API, y espera a que el seed determinista
-termine. El segundo ejecuta la suite completa sin API key y sin red.
+El primer arranque construye la imagen, levanta `app_db`, `sandbox_db` y la API, y espera a
+que el seed determinista termine. Entra por `http://127.0.0.1:8000/admin/login/`;
+`/` redirige a `/dashboard/`.
+
+Tras cambiar `src/` o dependencias:
+
+```bash
+docker compose up -d --build app
+```
 
 La equivalencia es exacta también cuando la consulta lleva `LIMIT`: nunca se acepta una
 candidata solo por coincidir en el recuento de filas. Si un `sandbox_db` antiguo quedó sin los
 roles o el seed esperados, reinicia desde cero con `docker compose down -v && docker compose up
 -d --wait` (borra ambos volúmenes y vuelve a sembrar los datos).
+
+## API y CLI
+
+| Superficie | Uso |
+| :--- | :--- |
+| `GET /api/v1/health` | Estado de `app_db` y `sandbox_db`. |
+| `POST /api/v1/audits` | Lanza una auditoría (`sql`, `max_iterations`, `allow_index_advisory`, `max_cost_usd`). |
+| `GET /api/v1/audits` | Lista paginada con filtros de estado, ruta y fechas. |
+| `GET /api/v1/audits/{run_id}` | Detalle con iteraciones, métricas y candidata. |
+| `/api/v1/docs` · `/api/v1/openapi.json` | Swagger local y contrato OpenAPI. |
+
+```bash
+uv run pg-optima inspect-schema --tables orders
+uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake
+uv run pg-optima audit --sql "SELECT * FROM orders WHERE customer_id = 42"
+```
+
+`audit` usa el proveedor real y requiere `PGOPTIMA_LLM_API_KEY`; `inspect-schema` y `eval
+--provider fake` funcionan sin clave y sin red externa.
 
 ## Evaluaciones
 
@@ -115,52 +192,6 @@ La reducción de tiempo es orientativa: `EXPLAIN ANALYZE` depende de caché y ha
 mediana de tiempo se ha observado en un rango aproximado de 66.7 %–69.4 %. Las medianas de
 buffers y el resto de campos deterministas no cambiaron.
 
-## Panel local (Django Admin + Unfold)
-
-Panel de observabilidad para un único operador, servido solo en loopback. Usa
-Django Admin con el tema Unfold (`django-unfold==0.112.0`) y vistas
-server-rendered que heredan el shell del Admin.
-
-```bash
-docker compose up -d --build app
-docker compose exec -T app python manage.py migrate
-docker compose exec -T app python manage.py createsuperuser
-# Alternativa local:
-uv run python manage.py createsuperuser
-```
-
-Entra por `http://127.0.0.1:8000/admin/login/`; `/` redirige a
-`http://127.0.0.1:8000/dashboard/`. Todas las páginas exigen usuario staff y
-están pensadas para loopback.
-
-| Ruta | Contenido |
-| :--- | :--- |
-| `/dashboard/` | Salud de `app_db`/`sandbox_db`, contadores, coste y tokens, tendencia de 14 días, top 5 consultas lentas y últimas runs. |
-| `/dashboard/runs/` | Filtros por estado, ruta, `failure_code`, fechas y texto SQL; paginación de 25. |
-| `/dashboard/runs/<uuid>/` | SQL original y candidata, diff, métricas baseline vs mejor, índices propuestos e iteraciones. |
-| `/dashboard/errors/` | Runs fallidas e iteraciones con `failure_code`; solo datos persistidos, sin logs. |
-| `/dashboard/schema/` | Tablas, columnas, índices y claves foráneas del sandbox, más ERD Mermaid generado localmente. |
-| `/dashboard/settings/` | Edición de la configuración no secreta. |
-
-`/admin/` expone usuarios y grupos, y los modelos de auditoría en solo lectura.
-`SystemSettings` (fila única en `app_db`) sobrescribe `.env` para el siguiente
-run: modelos, `llm_base_url`, presupuesto, timeouts y `max_iterations` (1–5). La
-API key no se muestra ni se guarda: solo se lee `PGOPTIMA_LLM_API_KEY` y la
-página indica si está configurada. En la API, `max_iterations` es opcional; si
-se omite, se usa el valor efectivo. No hay caché: guardar aplica los valores en
-la siguiente ejecución.
-
-Para poblar el panel:
-
-```bash
-uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake
-```
-
-Mermaid v12.4.1 está vendorizado en `static/dashboard/vendor/` (sin CDN) y el
-texto `erDiagram` queda visible como fallback. El panel no cambia el alcance de
-seguridad: C1/C2/C3/C8 siguen aceptados solo para local/loopback. Ver
-[ADR 004](docs/adr/004-local-admin-dashboard.md).
-
 ## Seguridad y límites
 
 - **Sandbox aislado:** las consultas se ejecutan en `sandbox_db`, separado de `app_db` y sin
@@ -180,12 +211,13 @@ seguridad: C1/C2/C3/C8 siguen aceptados solo para local/loopback. Ver
 
 | Riesgo | Aceptación |
 | :--- | :--- |
-| C1: sin autenticación ni rate limit | Solo local/loopback |
+| C1: sin autenticación ni rate limit en la API | Solo local/loopback |
 | C2: loopback sin TLS | Solo local/loopback |
 | C3: `feedback_detail` crudo al LLM | Solo local/loopback |
 | C8: sin hardening de errores de producción | Solo local/loopback |
 
 No expongas la API ni uses datos reales sin añadir autenticación, TLS y errores sanitizados.
+El panel y la API están pensados para un único operador local.
 
 ## Verificación
 
@@ -193,7 +225,7 @@ No expongas la API ni uses datos reales sin añadir autenticación, TLS y errore
 uv run pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake
 uv run pytest --cov=pg_optima --cov-fail-under=90
 uv run ruff check .
-uv run ruff format --check .
+uv run ruff format --check src tests
 uv run ty check
 uv run prek run --all-files
 uvx bandit -r src
@@ -210,3 +242,4 @@ uv run python manage.py makemigrations --check --dry-run
 - [ADR 002: equivalencia exacta y rollback](docs/adr/002-exact-equivalence-and-rollback.md)
 - [ADR 003: proveedor fake determinista y presupuesto](docs/adr/003-deterministic-fake-provider-budget.md)
 - [ADR 004: panel local de administración y dashboard](docs/adr/004-local-admin-dashboard.md)
+- [Diseño de marca PostgreSQL + Optima Orbit](docs/superpowers/specs/2026-12-11-brand-postgresql-palette-design.md)
