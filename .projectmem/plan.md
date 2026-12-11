@@ -19,6 +19,7 @@ _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 - [x] Fase 3 — Capa LLM y orquestador (`docs/superpowers/plans/2026-12-10-phase-3-orchestrator.md`)
 - [x] Fase 4 — API Django-Ninja y CLI (`docs/superpowers/plans/2026-12-10-phase-4-api-cli.md`)
 - [x] Fase 5 — Evals y documentación (`docs/superpowers/plans/2026-12-10-phase-5-evals-docs.md`)
+- [x] Fase 6 — Admin local con Unfold (`docs/superpowers/plans/2026-12-11-admin-dashboard.md`)
 
 ## Next
 _Queued, but not started._
@@ -36,4 +37,5 @@ _Move completed plans here so the top stays about the future._
 - Fase 3 — LLM y orquestador: 357 tests, cobertura 95.29 %, e2e de 7 escenarios, presupuesto exacto y rollback de índices. Merge `cdb0fff`.
 - Fase 4 — API y CLI: 390 tests, cobertura 93.97 %, health/docs/openapi 200, NUL rechazado 422, fuzz HTTP sin 500. Merge `f631e46`.
 - Fase 5 — Evals y documentación: 18/18 casos, 408 tests, cobertura 92.61 %, 3 ADRs y README profesional; mutación no ejecutada. Merge `3154ada`.
+- Fase 6 — Admin local con Unfold: 624 tests, cobertura 93.56 %, 6 páginas staff 200, Unfold/Mermaid locales, settings DB aplicados al siguiente run, sin fugas de secretos. Merge `54863a1`.
 - Auditoría final calidad/seguridad: PASS local sobre `43b713a`; 513 tests, cobertura 92.53 %, C4/C5/C7 cerrados, C1/C2/C3/C8 aceptados solo local/loopback, deuda menor documentada. Merge `41e9407`.

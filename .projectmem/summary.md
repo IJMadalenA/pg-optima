@@ -1,6 +1,6 @@
 # projectmem - eider
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Project purpose
 `pg-optima` is a deterministic, read-only SQL audit and optimization engine for
@@ -26,18 +26,19 @@ Compose.
 - Fase 4: NUL en SQL se rechaza dos veces por defensa en profundidad: schema HTTP devuelve 422 sin invocar el orquestador y validate_input_sql devuelve syntax_error (CLI termina con run REJECTED). [src/pg_optima/core/sql_guard.py]
 - Fase 5: el runner de evals usa FakeLLMProvider y mide el motor determinista + corpus, no la calidad de un LLM real; el proveedor OpenAI no se ejecutó. Las medianas de tiempo son ruidosas por hardware; buffers y el resto de campos deterministas son la referencia estable. [src/pg_optima/evals/runner.py]
 - Auditoría final de calidad y seguridad: PASS solo para local/loopback/sandbox sintético sobre 43b713a. C4/C5/C7 cerrados; C1 (sin auth/rate limit), C2 (DEBUG true), C3 (feedback crudo) y C8 (hardening/CI) quedan aceptados y documentados. No exponer la API ni usar datos reales sin corregirlos. [docs/adr/002-exact-equivalence-and-rollback.md]
+- Fase 6: panel local con Django Admin + django-unfold 0.112.0 y páginas server-rendered que heredan admin/base_site.html. SystemSettings vive en DB solo para valores no secretos; la API key sigue en .env. Mermaid 12.4.1 vendorizado, sin CDN. [src/pg_optima/features/dashboard/]
 
 ## Notes
-- New feature: feat: expose phase 4 audit API and CLI [src/pg_optima/cli/main.py]
-- Merge: merge: phase 4 audit API and CLI
-- gotcha: el contenedor app no monta el código; tras cambiar src/ hay que reconstruir con `docker compose up -d --build app` antes de probar HTTP. Un contenedor viejo puede devolver 404 en /api/v1/health aunque los tests pasen. [docker-compose.yml]
-- New feature: feat: add phase 5 evaluation suite [evals/runner.py]
-- Merge: merge: phase 5 evals and documentation
-- gotcha: `pg-optima eval --provider fake` no lee PGOPTIMA_LLM_API_KEY ni crea clientes HTTP, pero sí escribe AuditRun/AuditIteration en app_db y ejecuta EXPLAIN real en sandbox_db; no es un test puro en memoria. Los índices de benchmark se revierten. [src/pg_optima/evals/runner.py]
-- New feature: feat(logging): configure pg_optima stream logger [src/pg_optima/config/settings.py]
-- New feature: feat(guard): add schema-qualified table identity and extend denylist [src/pg_optima/core/contracts.py]
 - Merge: merge: close security and quality audit findings
 - gotcha: deuda post-auditoría en 43b713a: timeout DDL de 5 s en measure_explain con índice (debería 10 s), equivalencia no trivial con `; -- comentario`, check_equivalence sin reset de sesión, TableRef.schema warning y funciones SECURITY DEFINER/extensiones de una BD real sin validar (R8).... [src/pg_optima/infra/postgres/sandbox.py]
+- New feature: feat: add Unfold admin shell and dashboard app [src/pg_optima/config/settings.py]
+- New feature: feat: add dashboard system settings [src/pg_optima/cli/main.py]
+- New feature: feat: add dashboard query services [src/pg_optima/features/dashboard/services.py]
+- New feature: feat: add dashboard views and settings UI [src/pg_optima/features/dashboard/static/dashboard/app.css]
+- New feature: feat: add schema browser and Mermaid ERD [src/pg_optima/core/contracts.py]
+- New feature: feat: style admin with Unfold and lock audit models [src/pg_optima/config/settings.py]
+- Merge: merge: phase 6 local admin dashboard
+- gotcha: Fase 6 añade django-unfold y un mermaid.min.js vendorizado de ~5.6 MB; tras cambiar dependencias o templates hay que reconstruir el contenedor app. El superusuario de verificación (qa_admin) vive solo en app_db; no hay credenciales en el repo. C1/C2/C3/C8 siguen aceptados solo para... [pyproject.toml]
 
 ## Key files
 - `pricing.py`
