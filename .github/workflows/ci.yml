@@ -17,6 +17,20 @@ jobs:
   quality:
     name: Quality gates
     runs-on: ubuntu-latest
+    services:
+      app_db:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pgoptima
+          POSTGRES_USER: pgoptima
+          POSTGRES_PASSWORD: pgoptima
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U pgoptima -d pgoptima"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -25,6 +39,8 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
+      - name: Prepare environment
+        run: cp .env.example .env
       - name: Sync dependencies
         run: uv sync --frozen
       - name: Ruff lint
