@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'dashboard/app.css' %}">
+{% endblock %}
+{% block content %}
+    <nav class="dashboard-nav">
+        <a href="{% url 'dashboard:home' %}">Dashboard</a>
+        <a href="{% url 'dashboard:runs' %}">Hallazgos</a>
+        <a href="{% url 'dashboard:errors' %}">Errores</a>
+        <a href="{% url 'dashboard:schema' %}">Esquema</a>
+        <a href="{% url 'dashboard:settings' %}">Configuración</a>
+        <a href="/admin/">Admin</a>
+    </nav>
+    {% block dashboard_content %}{% endblock %}
+{% endblock %}

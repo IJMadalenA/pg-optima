@@ -539,7 +539,7 @@ def run_fake_dataset(
     settings: Settings,
     executor: SandboxExecutor,
     repository: AuditRepository,
-    max_iterations: int = 3,
+    max_iterations: int | None = None,
 ) -> EvalReport:
     """Run the benchmark through the real orchestrator with fake providers."""
     from pg_optima.features.audit_sql.service import AuditOrchestrator

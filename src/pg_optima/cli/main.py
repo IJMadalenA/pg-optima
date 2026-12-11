@@ -113,7 +113,7 @@ def version() -> None:
 @app.command()
 def audit(
     sql: Annotated[str, typer.Option("--sql", help="SQL statement to audit")],
-    max_iterations: Annotated[int, typer.Option("--max-iterations", min=1, max=5)] = 3,
+    max_iterations: Annotated[int | None, typer.Option("--max-iterations", min=1, max=5)] = None,
     allow_indexes: Annotated[bool, typer.Option("--allow-indexes/--no-allow-indexes")] = True,
     max_cost_usd: Annotated[Decimal | None, typer.Option("--max-cost-usd")] = None,
 ) -> None:

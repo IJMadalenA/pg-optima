@@ -1,0 +1,117 @@
+{% extends "dashboard/base.html" %}
+
+{% block dashboard_content %}
+    <h1>Dashboard</h1>
+
+    <section class="dashboard-cards">
+        <article class="dashboard-card">
+            <h2>app_db</h2>
+            <p class="dashboard-health dashboard-health-{{ health.app_db }}">{{ health.app_db }}</p>
+        </article>
+        <article class="dashboard-card">
+            <h2>sandbox_db</h2>
+            <p class="dashboard-health dashboard-health-{{ health.sandbox_db }}">{{ health.sandbox_db }}</p>
+        </article>
+        <article class="dashboard-card">
+            <h2>Runs</h2>
+            <p class="dashboard-number">{{ summary.totals.runs }}</p>
+        </article>
+        <article class="dashboard-card">
+            <h2>Aceptadas</h2>
+            <p class="dashboard-number">{{ summary.totals.accepted }}</p>
+        </article>
+        <article class="dashboard-card">
+            <h2>Fallidas</h2>
+            <p class="dashboard-number">{{ summary.totals.failed }}</p>
+        </article>
+        <article class="dashboard-card">
+            <h2>Coste USD</h2>
+            <p class="dashboard-number">{{ summary.totals.cost_usd }}</p>
+        </article>
+        <article class="dashboard-card">
+            <h2>Tokens</h2>
+            <p class="dashboard-number">{{ summary.totals.tokens }}</p>
+        </article>
+    </section>
+
+    {% if summary.totals.runs == 0 %}
+        <section class="dashboard-empty">
+            <h2>Aún no hay runs</h2>
+            <p>Ejecuta una auditoría para poblar el panel:</p>
+            <pre>pg-optima eval --dataset evals/dataset/benchmark_queries.json --provider fake</pre>
+        </section>
+    {% else %}
+        <section>
+            <h2>Tendencia (últimos 14 días)</h2>
+            <svg class="dashboard-trend" viewBox="0 0 600 120" role="img" aria-label="Runs por día">
+                <polyline points="{{ trend_points }}" fill="none" stroke="currentColor" stroke-width="2"></polyline>
+            </svg>
+            <table>
+                <thead><tr><th>Día</th><th>Total</th><th>Aceptadas</th><th>Fallidas</th></tr></thead>
+                <tbody>
+                    {% for entry in summary.trend %}
+                        <tr>
+                            <td>{{ entry.day }}</td>
+                            <td>{{ entry.total }}</td>
+                            <td>{{ entry.accepted }}</td>
+                            <td>{{ entry.failed }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="dashboard-grid">
+            <div>
+                <h2>Por estado</h2>
+                <ul>
+                    {% for status, count in summary.status_counts.items %}
+                        <li>{{ status }}: {{ count }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div>
+                <h2>Por ruta</h2>
+                <ul>
+                    {% for route, count in summary.route_counts.items %}
+                        <li>{{ route }}: {{ count }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <h2>Últimos runs</h2>
+            <table>
+                <thead><tr><th>Fecha</th><th>Estado</th><th>Ruta</th><th>SQL</th></tr></thead>
+                <tbody>
+                    {% for run in summary.recent_runs %}
+                        <tr>
+                            <td>{{ run.created_at }}</td>
+                            <td>{{ run.status }}</td>
+                            <td>{{ run.route }}</td>
+                            <td><a href="{% url 'dashboard:run_detail' run.pk %}">{{ run.original_sql|truncatechars:80 }}</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>Top 5 más lentos</h2>
+            <table>
+                <thead><tr><th>Tiempo baseline (ms)</th><th>SQL</th></tr></thead>
+                <tbody>
+                    {% for run in top_slow %}
+                        <tr>
+                            <td>{{ run.baseline_metrics.execution_time_ms }}</td>
+                            <td><a href="{% url 'dashboard:run_detail' run.pk %}">{{ run.original_sql|truncatechars:80 }}</a></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="2">Sin métricas baseline.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "dashboard/base.html" %}
+
+{% block dashboard_content %}
+    <p><a href="{% url 'dashboard:runs' %}">&larr; Hallazgos</a></p>
+    <h1>Run {{ run.pk }}</h1>
+    <p>Estado: {{ run.status }} · Ruta: {{ run.route }} · Fecha: {{ run.created_at }}</p>
+
+    {% if run.error_message %}
+        <p class="dashboard-error">{{ run.error_message }}</p>
+    {% endif %}
+
+    <section class="dashboard-grid">
+        <div>
+            <h2>SQL original</h2>
+            <pre>{{ run.original_sql }}</pre>
+        </div>
+        <div>
+            <h2>Mejor SQL candidata</h2>
+            <pre>{{ run.best_candidate_sql }}</pre>
+        </div>
+    </section>
+
+    <h2>Diff</h2>
+    <pre class="dashboard-diff">{% for line in diff_lines %}<span class="{% if line|slice:':1' == '+' %}diff-add{% elif line|slice:':1' == '-' %}diff-remove{% else %}diff-context{% endif %}">{{ line }}</span>
+{% endfor %}</pre>
+
+    <h2>Métricas baseline vs mejor</h2>
+    <table>
+        <thead><tr><th>Baseline</th><th>Mejor</th></tr></thead>
+        <tbody>
+            <tr>
+                <td>
+                    {% for key, value in metrics.baseline.items %}{{ key }}: {{ value }}<br>{% empty %}-{% endfor %}
+                </td>
+                <td>
+                    {% for key, value in metrics.best.items %}{{ key }}: {{ value }}<br>{% empty %}-{% endfor %}
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <p>Reducción de buffers: {{ metrics.buffer_reduction_pct|default_if_none:"-" }}% ·
+        Reducción de tiempo: {{ metrics.time_reduction_pct|default_if_none:"-" }}%</p>
+
+    {% if run.best_proposed_indexes %}
+        <section class="dashboard-warning">
+            <h2>Índices propuestos</h2>
+            <p>Revisa estos índices antes de aplicarlos en producción.</p>
+            <pre>{% for index in run.best_proposed_indexes %}{{ index }}
+{% endfor %}</pre>
+        </section>
+    {% endif %}
+
+    <h2>Iteraciones</h2>
+    {% for iteration in run.iterations.all %}
+        <article class="dashboard-card">
+            <h3>Iteración {{ iteration.iteration_number }}</h3>
+            <p>{{ iteration.explanation }}</p>
+            <p>Equivalencia: {{ iteration.equivalence_passed }} · Rendimiento: {{ iteration.performance_passed }}</p>
+            {% if iteration.failure_code %}<p class="dashboard-error">Failure code: {{ iteration.failure_code }}</p>{% endif %}
+            {% if iteration.feedback_detail %}<p>Feedback: {{ iteration.feedback_detail }}</p>{% endif %}
+            <pre>{{ iteration.candidate_sql }}</pre>
+            {% if iteration.candidate_metrics %}
+                <table>
+                    <tbody>
+                        {% for key, value in iteration.candidate_metrics.items %}
+                            <tr><th>{{ key }}</th><td>{{ value }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </article>
+    {% empty %}
+        <p>Sin iteraciones registradas.</p>
+    {% endfor %}
+{% endblock %}

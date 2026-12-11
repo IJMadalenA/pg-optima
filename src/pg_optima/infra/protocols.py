@@ -17,7 +17,7 @@ from pg_optima.core.contracts import (
 )
 
 
-class SandboxExecutor(Protocol):
+class SandboxQueryExecutor(Protocol):
     def introspect_tables(self, table_names: list[str]) -> SchemaSnapshot: ...
 
     def measure_explain(self, sql: str, proposed_indexes: Sequence[str] = ()) -> PlanMetrics: ...
@@ -29,6 +29,10 @@ class SandboxExecutor(Protocol):
         proposed_indexes: Sequence[str],
         preserve_order: bool,
     ) -> EquivalenceResult: ...
+
+
+class SandboxExecutor(SandboxQueryExecutor, Protocol):
+    def list_tables(self) -> list[str]: ...
 
 
 class SandboxError(RuntimeError):

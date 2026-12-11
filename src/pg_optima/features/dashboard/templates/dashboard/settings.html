@@ -1,0 +1,20 @@
+{% extends "dashboard/base.html" %}
+
+{% block dashboard_content %}
+    <h1>Configuración</h1>
+    <p>API key: {% if api_key_configured %}configurada{% else %}no configurada{% endif %}</p>
+    <p>La API key se define por entorno; nunca se muestra ni se guarda desde el panel.</p>
+
+    <form method="post" class="dashboard-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form %}
+            <p>
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {{ field.errors }}
+            </p>
+        {% endfor %}
+        <button type="submit">Guardar</button>
+    </form>
+{% endblock %}

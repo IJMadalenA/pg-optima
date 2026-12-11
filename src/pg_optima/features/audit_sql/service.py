@@ -30,7 +30,7 @@ from pg_optima.infra.protocols import (
     LLMProviderError,
     LLMUsage,
     SandboxError,
-    SandboxExecutor,
+    SandboxQueryExecutor,
     SandboxTimeoutError,
 )
 
@@ -199,7 +199,7 @@ class AuditOrchestrator:
     def __init__(
         self,
         provider: LLMProvider,
-        executor: SandboxExecutor,
+        executor: SandboxQueryExecutor,
         repository: AuditRepository,
         settings: Settings,
         logger: logging.Logger | None = None,
@@ -214,11 +214,14 @@ class AuditOrchestrator:
         self,
         sql: str,
         *,
-        max_iterations: int = 3,
+        max_iterations: int | None = None,
         allow_index_advisory: bool = True,
         max_tokens_per_run: int | None = None,
         max_cost_usd: Decimal | None = None,
     ) -> AuditResult:
+        requested_iterations = (
+            self._settings.max_iterations if max_iterations is None else max_iterations
+        )
         state = _RunState(run_id=uuid4(), original_sql=sql)
         budget = BudgetTracker(
             max_tokens=(
@@ -236,7 +239,7 @@ class AuditOrchestrator:
                 state,
                 budget,
                 deadline,
-                clamp_max_iterations(max_iterations),
+                clamp_max_iterations(requested_iterations),
                 allow_index_advisory,
             )
         except _BudgetExceeded:
