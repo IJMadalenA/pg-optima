@@ -10,7 +10,6 @@ from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationFo
 
 from .models import SystemSettings
 
-
 admin.site.unregister(User)
 admin.site.unregister(Group)
 

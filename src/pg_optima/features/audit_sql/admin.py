@@ -1,6 +1,7 @@
 """Read-only admin registrations for audit runs and iterations."""
 
 from django.contrib import admin
+from django.db.models import Model
 from django.http import HttpRequest
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
@@ -31,10 +32,6 @@ class AuditRunAdmin(_ReadOnlyAdmin):
         "estimated_cost_usd",
     )
     list_filter = ("status", "route", "created_at")
-    list_filter_options = {
-        "status": {"label": "Estado", "horizontal": True},
-        "route": {"label": "Ruta", "horizontal": True},
-    }
     list_select_related = ()
     search_fields = ("original_sql", "id")
     ordering = ("-created_at",)
@@ -57,6 +54,13 @@ class AuditRunAdmin(_ReadOnlyAdmin):
         "created_at",
     )
 
+    def __init__(self, model: type[Model], admin_site: admin.AdminSite) -> None:
+        super().__init__(model, admin_site)
+        self.list_filter_options = {
+            "status": {"label": "Estado", "horizontal": True},
+            "route": {"label": "Ruta", "horizontal": True},
+        }
+
     @display(
         description="Estado",
         label={
@@ -71,11 +75,11 @@ class AuditRunAdmin(_ReadOnlyAdmin):
         },
     )
     def status_label(self, obj: AuditRun) -> str:
-        return obj.status
+        return str(obj.status)
 
     @display(description="Ruta")
     def route_label(self, obj: AuditRun) -> str:
-        return obj.route or "—"
+        return str(obj.route) if obj.route else "—"
 
 
 @admin.register(AuditIteration)
