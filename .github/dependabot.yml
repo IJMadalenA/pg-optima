@@ -8,6 +8,10 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
+    ignore:
+      - dependency-name: "django"
+        update-types:
+          - "version-update:semver-major"
     groups:
       python-dependencies:
         patterns:
