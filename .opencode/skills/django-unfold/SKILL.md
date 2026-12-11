@@ -6,7 +6,7 @@ description: >-
   django admin customization with Tailwind, or any modern admin UI features (colored badges,
   sidebar navigation, dashboard components, charts, dialog actions, custom filters, tabs,
   inlines with drag-and-drop, WYSIWYG editors, autocomplete fields, or third-party integrations
-  like django-import-export, django-celery-beat, django-guardian). Also use when the user reports
+  like django-import-export, django-hijack, django-waffle, django-reversion, django-celery-beat, django-guardian, JSONSchemaField, keyboard shortcuts). Also use when the user reports
   unstyled Django admin pages, missing styles, or asks to "make the admin look better" in a project
   that uses or should use django-unfold. Make sure to also use this skill when the user asks to
   set up custom pages, build admin dashboards, create sortable changelists, or add command palette
@@ -24,7 +24,7 @@ compatibility:
 
 Django Unfold is a drop-in enhancement of `django.contrib.admin` built on Tailwind CSS. It's fully compatible with all native Django admin patterns while adding rich UI components and developer features.
 
-**Current version: 0.90.x** — requires Django 5.0+
+**Current version: 0.112.0** — requires Django >=5.2 and Python >=3.13
 
 ## Quick Navigation
 
@@ -35,14 +35,14 @@ Django Unfold is a drop-in enhancement of `django.contrib.admin` built on Tailwi
 | Colors / sidebar / login page | `references/theming.md` |
 | @display / @action decorators | `references/decorators.md` |
 | Actions (list, row, detail, dialog) | `references/actions.md` |
-| Filters (text, date, dropdown, numeric) | `references/filters.md` |
+| Filters (text, date, dropdown, numeric, horizontal) | `references/filters.md` |
 | Tabs (changelist, changeform, fieldsets) | `references/tabs.md` |
 | Inlines (sortable, paginated, nested) | `references/inlines.md` |
 | Dashboard & components | `references/dashboard-components.md` |
 | Component classes (Python) | `references/component-class.md` |
 | Forms, sections, datasets, crispy | `references/forms-fields.md` |
-| Custom fields (autocomplete, JSON) | `references/fields.md` |
-| Widgets (WYSIWYG, ArrayWidget) | `references/widgets.md` |
+| Custom fields (autocomplete, JSON, JSON schema) | `references/fields.md` |
+| Widgets (WYSIWYG, ArrayWidget, color picker) | `references/widgets.md` |
 | Custom pages / sites / sortable changelist | `references/advanced.md` |
 | Custom CSS/JS / Tailwind | `references/styles-scripts.md` |
 | Third-party integrations | `references/integrations.md` |
@@ -80,6 +80,9 @@ INSTALLED_APPS = [
     "unfold.contrib.guardian",
     "unfold.contrib.constance",
     "unfold.contrib.location_field",
+    "unfold.contrib.hijack",             # optional, before "hijack"
+    "unfold.contrib.reversion",          # optional, before "reversion"
+    "unfold.contrib.reversion_compare",  # optional, before "reversion_compare"
     "django.contrib.admin",             # MUST be after unfold
 ]
 ```
@@ -88,6 +91,7 @@ INSTALLED_APPS = [
 
 ```python
 from unfold.admin import StackedInline, TabularInline  # NOT django.contrib.admin
+from unfold.admin import GenericStackedInline, GenericTabularInline  # for GenericForeignKey
 ```
 
 ### Rule 4: User & Group — must re-register
@@ -106,11 +110,12 @@ class MyModelAdmin(ModelAdmin):
     list_fullwidth = False
     list_filter_sheet = True           # bottom sheet (False = sidebar)
     list_filter_submit = False
-    list_horizontal_scrollbar_top = False
     list_disable_select_all = False
+    list_filter_options = {              # per-filter label / horizontal layout
+        "status": {"label": "Status", "horizontal": True},
+    }
 
     # ── Change form ────────────────────────────────────────
-    compressed_fields = True
     warn_unsaved_form = True
     show_add_link = True
     change_form_show_cancel_button = False
@@ -182,7 +187,8 @@ class OrderAdmin(ModelAdmin):
 - **User/Group unstyled** → must unregister and re-register (see `references/installation.md`)
 - **Missing styles in production** → run `python manage.py collectstatic`
 - **Tailwind conflict** → Unfold ≥ 0.56 uses Tailwind 4 — don't load Tailwind 3 CSS; use `UNFOLD["COLORS"]` instead
-- **Django 4.2 + Unfold ≥ 0.90** → incompatible; use Unfold < 0.90
+- **Incompatible Django/Python** → Unfold 0.112.0 requires Django >=5.2 and Python >=3.13. Older floors: 0.97+ Django >=5.2, 0.91–0.96 Django >=5.1, 0.90 Django >=5.0 + Python >=3.11, <0.90 Django >=4.2. Downgrade Unfold if project pinned older.
+- **Dialog actions ImportError on old Unfold** → `BaseDialogForm` / `@action(dialog=...)` exist only since 0.91.0; upgrade Unfold or drop dialog actions
 - **Third-party admin unstyled** → unregister and re-register with `unfold.admin.ModelAdmin`
 - **Custom pages not in sidebar** → add manually to `UNFOLD["SIDEBAR"]["navigation"]`
 - **list_filter on Datasets** → not supported; filter via `get_queryset()` instead

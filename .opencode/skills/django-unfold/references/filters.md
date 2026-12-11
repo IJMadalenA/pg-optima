@@ -18,6 +18,15 @@ class OrderAdmin(ModelAdmin):
     list_filter_submit = True   # show Apply button (useful for expensive filters)
 ```
 
+Notes:
+
+- In sheet (modal) mode, keyboard focus is trapped inside the filter panel
+  (since 0.101.0).
+- Pressing `f` toggles filters (when not typing in an input); see shortcuts
+  in `references/advanced.md`.
+- Typing an invalid value in a filter shows a warning (since 0.111.0) —
+  this is built-in behavior, not an error in your filter class.
+
 ---
 
 ## 2. Text Filter
@@ -57,16 +66,18 @@ class OrderAdmin(ModelAdmin):
 ```python
 from unfold.contrib.filters.admin import (
     DropdownFilter,
-    ChoiceDropdownFilter,      # for CharField with choices
-    RelatedDropdownFilter,     # for ForeignKey / ManyToManyField
+    ChoicesDropdownFilter,          # for CharField with choices
+    MultipleChoicesDropdownFilter,  # multi-select variant
+    RelatedDropdownFilter,          # for ForeignKey / ManyToManyField
+    MultipleRelatedDropdownFilter,  # multi-select variant
 )
 
 @admin.register(Order)
 class OrderAdmin(ModelAdmin):
     list_filter = [
-        ("status",   ChoiceDropdownFilter),    # uses field's choices
-        ("customer", RelatedDropdownFilter),   # FK — shows related model items
-        ("tags",     RelatedDropdownFilter),   # M2M
+        ("status",   ChoicesDropdownFilter),            # uses field's choices
+        ("customer", RelatedDropdownFilter),            # FK — shows related model items
+        ("tags",     MultipleRelatedDropdownFilter),    # M2M multi-select
     ]
 ```
 
@@ -101,12 +112,16 @@ For ForeignKey fields where the related model has too many items for a dropdown.
 The related model's admin must define `search_fields`.
 
 ```python
-from unfold.contrib.filters.admin import AutocompleteFilter
+from unfold.contrib.filters.admin import (
+    AutocompleteSelectFilter,           # single FK
+    AutocompleteSelectMultipleFilter,   # M2M
+)
 
 @admin.register(Order)
 class OrderAdmin(ModelAdmin):
     list_filter = [
-        ("customer", AutocompleteFilter),
+        ("customer", AutocompleteSelectFilter),
+        ("tags",     AutocompleteSelectMultipleFilter),
     ]
 
 # Required: related admin must have search_fields
@@ -140,21 +155,36 @@ class ProductAdmin(ModelAdmin):
 
 ## 7. Horizontal Layout Filter
 
-Display filter inputs horizontally instead of vertically:
+Two official mechanisms (since 0.93.0):
+
+**a) Per-field, via `list_filter_options`** — moves the filter to the
+horizontal bar above the changelist results and can override its label:
 
 ```python
-from unfold.contrib.filters.admin import (
-    RangeNumericListFilter,
-    RangeDateFilter,
-)
-
 @admin.register(Report)
 class ReportAdmin(ModelAdmin):
-    list_filter_sheet = False  # sidebar mode — required for horizontal layout
-    list_filter = [
-        ("amount",     RangeNumericListFilter),
-        ("created_at", RangeDateFilter),
-    ]
+    list_filter = ["status", "region"]
+    list_filter_options = {
+        "status": {"label": "Status", "horizontal": True},
+        "region": {"horizontal": True},
+    }
+```
+
+`list_filter_options` keys are matched against the filter's `field_path`
+(or `parameter_name` for `SimpleListFilter`s).
+
+**b) Per-class, via `horizontal = True`** — subclass any filter and set the
+class attribute so its choices render horizontally:
+
+```python
+from django.contrib.admin.filters import ChoicesFieldListFilter
+
+class HorizontalChoicesFieldListFilter(ChoicesFieldListFilter):
+    horizontal = True
+
+@admin.register(User)
+class UserAdmin(ModelAdmin):
+    list_filter = [("other_model_field", HorizontalChoicesFieldListFilter)]
 ```
 
 ---
@@ -196,8 +226,8 @@ class OrderAdmin(ModelAdmin):
     list_filter_submit = True
 
     list_filter = [
-        ("status",       ChoiceDropdownFilter),
-        ("customer",     AutocompleteFilter),
+        ("status",       ChoicesDropdownFilter),
+        ("customer",     AutocompleteSelectFilter),
         ("created_at",   RangeDateTimeFilter),
         ("total",        RangeNumericListFilter),
         ("customer_name",FieldTextFilter),

@@ -21,7 +21,7 @@ class OrderItemInline(TabularInline):
     extra = 0                     # no empty extra forms
     tab = True                    # render as tab on change form
     show_change_link = True       # link to related object's change form
-    hide_title = False            # hide section title
+    show_title = True             # inline section title (False = hide; renamed in 0.104.0, formerly hide_title)
     min_num = 0
     max_num = None
     fields = ["product", "quantity", "price"]
@@ -41,7 +41,7 @@ class GalleryImageInline(StackedInline):
     model = GalleryImage
     extra = 0
     ordering_field = "position"            # the ordering integer field on the model
-    ordering_field_hide_input = True       # hide the raw number input
+    hide_ordering_field = True             # hide the raw ordering number input
 
 # models.py
 class GalleryImage(models.Model):
@@ -75,26 +75,30 @@ class OrderHistoryInline(TabularInline):
 
 ## 4. Nested Inlines
 
-Display inlines within inlines (requires `unfold.contrib.inlines` in INSTALLED_APPS).
+Display inlines within inlines by setting the `inlines` property on an
+inline class. Use plain `StackedInline` / `TabularInline` from
+`unfold.admin` — no contrib app required. Stacked and Tabular can be mixed.
 
 ```python
-from unfold.admin import ModelAdmin
-from unfold.contrib.inlines.admin import UnfoldGenericStackedInline
+from unfold.admin import ModelAdmin, StackedInline, TabularInline
 
-class VariantAttributeInline(UnfoldGenericStackedInline):
+class VariantAttributeInline(StackedInline):
     model = VariantAttribute
     extra = 0
     fields = ["name", "value"]
 
-class ProductVariantInline(StackedInline):
+class ProductVariantInline(TabularInline):
     model = ProductVariant
     extra = 0
-    inlines = [VariantAttributeInline]  # nested inline
+    inlines = [VariantAttributeInline]  # nested inline (one level)
 
 @admin.register(Product)
 class ProductAdmin(ModelAdmin):
     inlines = [ProductVariantInline]
 ```
+
+Limitations: only **one** level of nesting (a nested inline cannot itself
+declare `inlines`), and nesting through M2M relationships is not supported.
 
 ---
 
@@ -143,8 +147,10 @@ class CustomerAdmin(ModelAdmin):
 | `max_num` | int | None | Maximum allowed items |
 | `per_page` | int | — | Items per page (paginated) |
 | `ordering_field` | str | — | Field for drag-drop sort |
-| `ordering_field_hide_input` | bool | False | Hide ordering field input |
-| `hide_title` | bool | False | Hide inline section title |
+| `hide_ordering_field` | bool | False | Hide ordering field input |
+| `show_title` | bool | True | Show inline section title (since 0.104.0; replaces `hide_title`) |
+| `collapsible` | bool | False | Collapsible StackedInline sections |
+| `show_count` | bool | False | Show object count (runs `count()` on the queryset) |
 | `show_change_link` | bool | False | Link to related object |
 | `can_delete` | bool | True | Show delete checkbox |
 | `verbose_name_plural` | str | — | Tab label / section title |
@@ -152,3 +158,18 @@ class CustomerAdmin(ModelAdmin):
 ---
 
 ## 7. Performance: Prefetch Related for Inlines
+
+Inline formsets are built per parent object; avoid N+1 queries when inline
+rows display related objects (readonly fields, `get_*` display methods) by
+prefetching on the parent admin:
+
+```python
+@admin.register(Order)
+class OrderAdmin(ModelAdmin):
+    inlines = [OrderItemInline]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("orderitem_set")
+```
+
+Use `select_related(...)` instead when rows traverse forward FKs.

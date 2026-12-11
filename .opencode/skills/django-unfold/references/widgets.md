@@ -1,4 +1,4 @@
-# Widgets Reference — ArrayWidget, WysiwygWidget
+# Widgets Reference — ArrayWidget, WysiwygWidget, Color Picker
 
 > **Related files:** `references/configuration.md` (formfield_overrides context),
 > `references/fields.md` (autocomplete fields, JsonField),
@@ -44,6 +44,7 @@ All `TextField` fields will now use the Trix rich text editor.
 - Trix does **not** include built-in file upload. To add images, upload them through your media system first, then insert the URL.
 - Works best for admin users who need basic formatting (bold, italic, lists, links).
 - No additional JS/CSS to load — Unfold handles it automatically when the widget is used.
+- Design simplified in 0.105.0 (cleaner toolbar/output) — usage unchanged.
 
 ---
 
@@ -102,7 +103,31 @@ The widget does **not** auto-detect choices from the field definition — set th
 
 ---
 
-## 3. Common Mistakes
+## 3. Color Picker Widget (advanced since 0.112.0)
+
+`UnfoldAdminColorInputWidget` (in core `unfold.widgets`, no contrib app
+needed) renders a swatch backed by a native `<input type="color">`, kept in
+sync with a text input, plus a reset button:
+
+```python
+from unfold.widgets import UnfoldAdminColorInputWidget
+
+class ProductAdmin(ModelAdmin):
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change, **kwargs)
+        form.base_fields["brand_color"].widget = UnfoldAdminColorInputWidget()
+        return form
+```
+
+Unfold does not map this widget automatically — assign it explicitly (e.g.
+for a `ColorField` from django-colorfield or a hex `CharField`).
+
+The JSON schema editor widget (`UnfoldAdminJSONSchemaWidget`) is bound
+automatically by `JSONSchemaField` — see `references/fields.md` §3.
+
+---
+
+## 4. Common Mistakes
 
 - **Widget not rendering** → forgot `"unfold.contrib.forms"` in `INSTALLED_APPS`
 - **ArrayWidget showing text inputs instead of dropdown** → choices must be passed explicitly via `get_form()`

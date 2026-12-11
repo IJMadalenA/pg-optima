@@ -46,6 +46,7 @@ class UserAdmin(ModelAdmin):
 Add expandable content areas below changelist rows. Two types: `TableSection` (tabular related data) and `TemplateSection` (custom HTML).
 
 ```python
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 from unfold.sections import TableSection, TemplateSection
 
@@ -66,6 +67,8 @@ class CardSection(TemplateSection):
 class OrderAdmin(ModelAdmin):
     list_sections = [CardSection, CustomTableSection]
 ```
+
+`TemplateSection` renders `template_name` with context from its optional `get_context_data(request, instance)` hook (plus `request` and `instance` variables). `TableSection` requires `related_name` (raises `ValueError` without it); display methods on the section class receive the related instance and may define `short_description` for the header label.
 
 ### TableSection Options
 
@@ -130,15 +133,18 @@ class CustomerAdmin(ModelAdmin):
 
 ### Limitations
 
-- `list_filter` is **not supported** on datasets
-- Permissions must be handled manually in `get_queryset()`
-- Dataset Admin is NOT registered with `@admin.register`
+- `list_filter` is **not supported** on datasets (hardcoded empty in the dataset changelist)
+- Sorting, `list_editable` and date hierarchy are also disabled on datasets
+- Permissions must be handled manually in `get_queryset()` — scope rows to the parent object (`extra_context["object"]` holds its pk, `None` on the add page) and to what the user may see
+- Dataset Admin is NOT registered with `@admin.register` (its instance is built internally against `admin.site`)
+- Optional on the dataset class: `title` (tab label; defaults to the model verbose plural) and `tab = True` to show it as a changeform tab
+- Actions defined on the dataset admin **are** supported (checkbox column + `_dataset` POST), and Unfold checks the parent object's view/change permission before running them
 
 ---
 
 ## 4. Crispy Forms
 
-Unfold provides its own crispy-forms template pack: `"unfold_crispy"`.
+Unfold provides its own crispy-forms template pack: `"unfold_crispy"`. Since 0.99.0, inline formsets rendered with this pack show delete rows correctly and respect formset `min_num`/`max_num` (bugfix, no API change).
 
 ### Setup
 
@@ -146,7 +152,6 @@ Unfold provides its own crispy-forms template pack: `"unfold_crispy"`.
 # settings.py
 INSTALLED_APPS = [
     "unfold",
-    ...
     "crispy_forms",
 ]
 

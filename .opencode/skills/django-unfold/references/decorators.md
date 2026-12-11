@@ -22,7 +22,11 @@ from unfold.decorators import display
 | `label` | bool/dict | False | `True` = default colors; `dict` = value-to-color mapping |
 | `header` | bool | False | Two-line cell (return tuple of 2-3 elements) |
 | `dropdown` | bool | False | Interactive dropdown menu in cell |
-| `boolean` | bool | False | Render as on/off icon |
+| `boolean` | bool | False | Render as on/off icon (mutually exclusive with `empty_value`) |
+| `image` | bool | False | Render returned value as image (Django `image=True`) |
+| `empty_value` | str | — | Text shown when value is empty (mutually exclusive with `boolean`) |
+| `wrapper_class` | str | None | Extra CSS class: column `<th>` in changelist **and** wrapper `<div>` for readonly fields (since 0.97.0) |
+| `formatting` | str | None | `"price"` = right-aligned locale price formatting (since 0.105.0) |
 
 ### label — Colored Status Badges
 
@@ -92,6 +96,7 @@ def show_dropdown(self, obj):
         "title": "Custom title",
         "striped": True,
         "height": 200,
+        "max_height": 300,  # max-height in px (emitted together with height/width)
         "width": 240,
         "items": [
             {"title": "First", "link": "#"},
@@ -108,6 +113,22 @@ def show_dropdown(self, obj):
         "title": "Actions",
         "content": "template content or rendered HTML",
     }
+```
+
+### price formatting
+
+```python
+@display(description="Price", formatting="price")
+def show_price(self, obj):
+    return obj.price  # rendered right-aligned, formatted as price
+```
+
+`wrapper_class` example (readonly method also used as plain changelist column):
+
+```python
+@display(description="Notes", wrapper_class="max-w-xs truncate")
+def show_notes(self, obj):
+    return obj.notes
 ```
 
 ---
@@ -131,6 +152,8 @@ from unfold.enums import ActionVariant
 | `url_path` | str | None | Custom URL path segment |
 | `attrs` | dict | None | Extra HTML attributes on `<a>` |
 | `permissions` | list | None | Permission checks |
+| `dialog` | dict | None | Confirmation modal before running; see `references/actions.md` §5 |
+| `extra_options` | dict | None | Extra options; row actions support `{"display_in_dropdown": False}` (since 0.94.0) |
 
 ### Action Variants
 
@@ -167,6 +190,19 @@ def has_approve_order_permission(self, request, obj=None):
     attrs={"target": "_blank"},
 )
 def view_receipt(self, request, object_id):
+    ...
+```
+
+### Row actions as standalone buttons (extra_options)
+
+By default row actions appear inside the per-row "more" dropdown. With
+`display_in_dropdown=False` the action renders as its own button in the row
+(`variant` is honored for row and submit-line actions since 0.111.0):
+
+```python
+@action(description="Edit", icon="edit", variant=ActionVariant.PRIMARY,
+        extra_options={"display_in_dropdown": False})
+def edit_row(self, request, object_id):
     ...
 ```
 

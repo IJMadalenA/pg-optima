@@ -46,7 +46,9 @@ class OrderAdmin(ModelAdmin):
 
 ## 2. Changelist Row Action (actions_row)
 
-Appears as a button on each row.
+Appears on each row. By default row actions sit inside the per-row "more"
+dropdown; set `extra_options={"display_in_dropdown": False}` on `@action` to
+render that action as a standalone row button instead (see `decorators.md`).
 
 ```python
 @admin.register(Order)
@@ -123,6 +125,8 @@ class OrderAdmin(ModelAdmin):
 
 Display a confirmation modal before executing an action. The action only runs when the user confirms. Supports both simple confirmation and custom forms.
 
+> **Docs warning:** the official dialog-actions docs page shows the submit-button key as `"submit_text"`, but the 0.112.0 code reads **`form_submit_text`** (`unfold/decorators.py`, `ActionDialog` in `unfold/dataclasses.py`). Use `form_submit_text` — `submit_text` is ignored and the button falls back to "Submit".
+
 ### Simple Confirmation Dialog
 
 ```python
@@ -140,7 +144,7 @@ class OrderAdmin(ModelAdmin):
         dialog={
             "title": "Archive Orders",
             "description": "This will archive all orders older than 90 days.",
-            "submit_text": "Yes, Archive",  # default: "Submit"
+            "form_submit_text": "Yes, Archive",  # default: "Submit"
         },
     )
     def confirm_archive(self, request, form):
@@ -242,28 +246,26 @@ class SomeForm(BaseDialogForm):
 
 ## 6. Dropdown Actions
 
-Group actions into a dropdown button (any location):
+Group several actions under one dropdown button. Supported in `actions_list`
+and `actions_detail` only — **not** in `actions_row` / `actions_submit_line`.
+Embed a dict with required `title` + `items` (list of action method names)
+and optional `icon` directly in the actions list:
 
 ```python
-from unfold.decorators import action
-
 @admin.register(Order)
 class OrderAdmin(ModelAdmin):
-    actions_list = ["bulk_actions_dropdown"]
-
-    @action(description="Bulk Actions", icon="more_horiz")
-    def bulk_actions_dropdown(self, request):
-        pass  # dropdown container — define children separately
-
-    # Children are defined as methods too; grouped via template or custom logic
+    actions_list = [
+        "export_orders",
+        {
+            "title": "Bulk actions",
+            "icon": "more_horiz",       # optional
+            "items": ["archive_orders", "delete_orders"],
+        },
+    ]
 ```
 
-Actually, dropdown grouping is configured via returning a list from the action:
-```python
-# Dropdown action groups actions_row items visually — use variant grouping
-# and icons to differentiate; Unfold renders them in a dropdown automatically
-# when multiple actions_row items share the same area
-```
+If no item in `items` is visible/permitted, the dropdown button is not
+rendered at all. Each item is a regular `@action`-decorated method.
 
 ---
 
@@ -285,7 +287,10 @@ ActionVariant.DANGER   # red
 
 ## 8. Action with Intermediate Form
 
-When an action needs user input before executing, render a form:
+When an action needs user input before executing, render a form. Prefer the
+modal flow in §5 (`dialog={"form_class": ...}` with `BaseDialogForm`) for
+confirm-plus-input; use this manual full-page render pattern only when the
+action should navigate away to a dedicated page:
 
 ```python
 from django import forms

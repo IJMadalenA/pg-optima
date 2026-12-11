@@ -14,11 +14,13 @@
 | Changelist tabs | Top of changelist | `UNFOLD["TABS"]` (default) |
 | Dynamic tabs | Any — built via callback | `UNFOLD["TABS"] = "path.to.callback"` |
 
+> Note: the django-modeltranslation integration was deprecated in 0.102.0 (its `EXTENSIONS` flags config no longer exists in 0.112.0); the 0.112.0 redesign of its tabs is visual only. See `references/integrations.md` §7.
+
 ---
 
 ## 1. Fieldset Tabs
 
-Group fieldsets into tabs in the change form. Fields outside `"tab"` class appear above all tabs.
+Group fieldsets into tabs in the change form. Fieldsets without the `"tab"` class render first, above the tabbed fieldsets. The tabbed fieldsets get their **own sub-navigation inside the "General" pane** of the top tab strip (separate Alpine state) — they are not merged into the top strip, and not shown at the very top of the page like changelist/changeform tabs.
 
 ```python
 from django.utils.translation import gettext_lazy as _
@@ -62,7 +64,7 @@ class AddressInline(StackedInline):
     model = Address
     tab = True       # This inline appears as a named tab
     extra = 0
-    verbose_name_plural = "Addresses"   # Tab label uses this
+    verbose_name_plural = "Addresses"   # Tab label (singular verbose_name if max_num=1)
 
 class OrderItemInline(TabularInline):
     model = OrderItem
@@ -77,10 +79,10 @@ class NoteInline(StackedInline):
 @admin.register(Customer)
 class CustomerAdmin(ModelAdmin):
     inlines = [AddressInline, OrderItemInline, NoteInline]
-    # fieldsets with "tab" class will merge into the same tab strip
+    # fieldsets with "tab" class form a SEPARATE sub-strip inside the "General" pane
 ```
 
-> Inline tabs and fieldset tabs share the same tab navigation strip on the change form.
+> Inline tabs appear in the top changeform tab strip (next to "General"), labeled with the inline's `verbose_name_plural` (singular `verbose_name` when `max_num=1`). Fieldset tabs are nested inside the "General" pane with their own navigation — a separate strip, not merged with inline tabs.
 
 ---
 
@@ -151,8 +153,8 @@ UNFOLD = {
                 {
                     "title": _("Shipments"),
                     "link": reverse_lazy("admin:shop_shipment_changelist"),
-                    # Use "inline" key to link to an inline fragment:
-                    # "inline": "shipments-inline-fragment-url",
+                    # Optional "inline": "<fragment>" appends #<slugified fragment> to the
+                    # link and switches the top tab strip to that inline pane on click.
                 },
             ],
         },
@@ -214,10 +216,11 @@ Use in custom templates:
 ## Key Tab Rules
 
 - **Fieldset tab name:** The first argument of the fieldset tuple becomes the tab label — never use `None` for a tab fieldset.
-- **Inline tab label:** Comes from the inline's `verbose_name_plural`.
+- **Inline tab label:** Comes from the inline's `verbose_name_plural` (singular `verbose_name` if `max_num=1`), rendered capitalized in the top strip.
+- **Fieldset tabs** are a separate sub-strip inside the "General" pane — never merged with inline tabs.
 - **`models` key:** Must use lowercase `app_label.model_name`.
 - **`permission` on tab items:** String path to a function returning bool — hides the tab item.
-- **Active state:** `"active": True` (static) or `"active": lambda request: bool` (dynamic).
+- **Active state:** `"active": True` (static) or `"active": lambda request: bool` (dynamic), resolved via `_get_value`. Without the key, Unfold auto-marks the item whose link path is contained in the current path (for tabs, query params must also match). There is no separate `is_active` config key in the code.
 
 → For inline configuration details, see `references/inlines.md`
 → For TABS key placement in UNFOLD dict, see `references/configuration.md`

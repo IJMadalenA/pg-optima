@@ -45,7 +45,7 @@ class RevenueCard(BaseComponent):
 {% endcomponent %}
 ```
 
-Unfold instantiates `RevenueCard`, calls `get_context_data()`, and injects the returned context into the component template.
+Unfold instantiates `RevenueCard` (with the current `request`, available as `self.request`), calls `get_context_data()`, and injects the returned context into the component template **and its nested children** (children render with the merged context, as the example above relies on). Template params passed alongside `component_class` (e.g. `period="monthly"`) arrive as `get_context_data()` keyword arguments.
 
 ---
 
@@ -99,7 +99,8 @@ For dashboards, you'll often use both: `DASHBOARD_CALLBACK` for the page-level K
 ## 4. Common Mistakes
 
 - **Component not rendering** → decorator `@register_component` is required — without it, Unfold can't find the class
-- **Context data not appearing in template** → `get_context_data()` MUST call `super().get_context_data(**kwargs)` first
+- **`Class 'X' is already registered` / `is not registered`** → registration is by class `__name__`, globally and once: duplicate names raise `ValueError` at import, and referencing an unregistered name raises `ValueError` at render. The class must also subclass `BaseComponent` (else `ValueError` at registration)
+- **Context data not appearing in template** → `get_context_data()` MUST call `super().get_context_data(**kwargs)` first, or template-passed params (e.g. `data=`, `height=`) are dropped
 - **Component works locally but not on another page** → component classes are registered globally; ensure the module is imported (e.g., in `apps.py` ready() or in `admin.py`)
 
 ---

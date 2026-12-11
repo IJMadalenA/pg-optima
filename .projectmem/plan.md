@@ -20,6 +20,7 @@ _What we're working toward now. Use `- [ ]` / `- [x]` checklists._
 - [x] Fase 4 — API Django-Ninja y CLI (`docs/superpowers/plans/2026-12-10-phase-4-api-cli.md`)
 - [x] Fase 5 — Evals y documentación (`docs/superpowers/plans/2026-12-10-phase-5-evals-docs.md`)
 - [x] Fase 6 — Admin local con Unfold (`docs/superpowers/plans/2026-12-11-admin-dashboard.md`)
+- [ ] Fase 7 — Refactor admin con django-unfold (`docs/superpowers/plans/2026-12-11-admin-unfold-refactor.md`)
 
 ## Next
 _Queued, but not started._

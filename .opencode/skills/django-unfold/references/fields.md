@@ -1,6 +1,6 @@
-# Fields Reference — Autocomplete Fields, JsonField
+# Fields Reference — Autocomplete Fields, JsonField, JSONSchemaField
 
-> **Related files:** `references/filters.md` (AutocompleteFilter for changelist),
+> **Related files:** `references/filters.md` (AutocompleteSelectFilter for changelist),
 > `references/widgets.md` (ArrayWidget, WysiwygWidget for form inputs),
 > `references/forms-fields.md` (conditional fields, crispy forms)
 
@@ -78,6 +78,12 @@ class MyModelAdmin(ModelAdmin):
     )
 ```
 
+**Related modals (since 0.107.0):** the add/view/edit links of related-object
+widgets (`+`, 👁, ✎) open in an Unfold modal instead of a browser popup.
+No code or setting needed — Unfold overrides the popup handling
+(`popup_response.js`). Expect the changed object to refresh the parent form
+in place after closing.
+
 ### SQL Query Optimization for Large Tables
 
 The `ModelChoiceField` loads the full queryset on GET requests. For large tables, override the queryset per request method:
@@ -137,12 +143,47 @@ With `pygments` installed, Unfold automatically adds syntax highlighting to JSON
 
 ---
 
-## 3. Common Mistakes
+## 3. JSONSchemaField (since 0.108.0)
+
+Schema-validated JSON model field with a dynamic (Jedison-generated) editor
+in admin. Subclass of Django's `JSONField`:
+
+```python
+from django.db import models
+from unfold.models.fields import JSONSchemaField
+
+class MyModel(models.Model):
+    specification = JSONSchemaField(
+        schema={
+            "title": "Contact",
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "name": {"title": "Name", "type": "string", "minLength": 1},
+            },
+        },
+        null=True, blank=True, default=dict,
+    )
+```
+
+- Install the optional `jsonschema` package (`pip install django-unfold[jsonschema]`
+  or `pip install jsonschema`) — without it, backend validation is silently
+  skipped.
+- `schema` also accepts a dotted path to a zero-arg callable returning the
+  schema dict (`schema="myapp.utils.json_schema"`). It is resolved once at
+  model load — no request/user access.
+- The form field (`UnfoldAdminJSONSchemaField`) and widget
+  (`UnfoldAdminJSONSchemaWidget`) are wired automatically via `formfield()`.
+
+---
+
+## 4. Common Mistakes
 
 - **Autocomplete returns no results** → the related model's admin needs `search_fields` for the autocomplete filter; for field autocomplete, check `get_queryset()` filtering logic
 - **Autocomplete too slow** → override queryset to use `.none()` on GET; only load full queryset for POST validation
 - **JsonField raw text instead of formatted** → not in `readonly_fields`, or `pygments` not installed
 - **custom_urls not working** → must be a tuple of tuples, each with `(url_path, name, view)` — not a list
+- **JSONSchemaField accepts anything** → `jsonschema` package not installed; backend validation is optional and silently disabled without it
 
 ---
 

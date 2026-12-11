@@ -16,6 +16,7 @@ UNFOLD = {
     "SITE_TITLE": "My Admin",                    # browser <title> suffix
     "SITE_HEADER": "My Application",            # sidebar top text
     "SITE_SUBHEADER": "Internal Tools",         # smaller text under header
+    "SITE_VERSION": "1.4.2",                     # badge next to site header (since 0.102.0)
 
     # Dropdown menu next to site header (links to external sites, docs, etc.)
     "SITE_DROPDOWN": [
@@ -27,6 +28,11 @@ UNFOLD = {
     ],
 
     "SITE_URL": "/",                             # link on the site header
+
+    # Custom site views shown in sidebar (since 0.99.0): (path, name, dotted view class)
+    "SITE_VIEWS": [
+        ("reports/", "reports", "myapp.views.ReportsView"),
+    ],
 
     # Icon: shown in collapsed sidebar (32px height recommended)
     "SITE_ICON": {
@@ -54,6 +60,7 @@ UNFOLD = {
     "SHOW_HISTORY": True,          # show/hide "History" button on changeform
     "SHOW_VIEW_ON_SITE": True,     # show/hide "View on site" button
     "SHOW_BACK_BUTTON": False,     # show/hide "Back" button on changeform header
+    "SHOW_UI_WARNINGS": False,     # show/hide Unfold UI warnings (default: False)
 
     # ── Environment label (top-right corner) ──────────────────────────
     # Callback returns [label_text, color]
@@ -66,9 +73,11 @@ UNFOLD = {
     "THEME": None,  # None = user can switch; "dark" or "light" = forced
 
     # ── Login page ────────────────────────────────────────────────────
+    # NOTE: "redirect_after" exists in the defaults but is consumed nowhere
+    # in 0.112.0 (no effect; upstream docs still list it) — omit it; use
+    # Django's standard login redirect.
     "LOGIN": {
         "image": lambda request: static("img/login-bg.jpg"),
-        "redirect_after": lambda request: reverse_lazy("admin:index"),
         # Custom form (must inherit from unfold.forms.AuthenticationForm)
         "form": "myapp.forms.CustomLoginForm",
     },
@@ -92,19 +101,38 @@ UNFOLD = {
     "TABS": [ ... ],  # see references/tabs.md
 
     # ── Dashboard ─────────────────────────────────────────────────────
-    "DASHBOARD_CALLBACK": "myapp.utils.dashboard_callback",
+    "DASHBOARD_CALLBACK": "myapp.utils.dashboard_callback",  # fn(request, context) -> context
 
-    # ── Extensions ────────────────────────────────────────────────────
-    "EXTENSIONS": {
-        "modeltranslation": {
-            "flags": {
-                "en": "🇬🇧",
-                "es": "🇪🇸",
-                "fr": "🇫🇷",
-            },
-        },
+    # ── Global context (every admin page) ─────────────────────────────
+    # Dotted path; called as fn(request), returned dict merged into context.
+    "GLOBAL_CALLBACK": "myapp.utils.global_callback",
+
+    # ── Command palette (Cmd+K / Ctrl+K) ──────────────────────────────
+    "COMMAND": {
+        "search_models": False,   # False | True | ["app.model", ...] | dotted callback(request)
+        "show_history": False,    # store queries in browser localStorage
+        "search_callback": None,  # fn(request, term) -> list[SearchResult] (unfold.dataclasses)
     },
+
+    # ── Account dropdown links ────────────────────────────────────────
+    "ACCOUNT": {
+        "navigation": [{"title": "My profile", "link": "/profile/"}],
+    },
+
+    # ── Language switcher (see advanced.md multi-language) ────────────
+    "SHOW_LANGUAGES": False,
+    "LANGUAGES": {"action": None, "navigation": []},
+    "LANGUAGE_FLAGS": {},  # language code -> emoji flag in switcher, e.g. {"en": "🇬🇧"}
+
+    # ── Form widget Tailwind classes ──────────────────────────────────
+    # "classes" keys: label, prose, text_input, textarea, select,
+    # checkbox, button, radio, switch, file (empty dict = Unfold defaults)
+    "FORMS": {"classes": {}},
 }
+
+# NOTE (0.102.0+): django-modeltranslation integration deprecated upstream.
+# Former UNFOLD["EXTENSIONS"]["modeltranslation"]["flags"] config no longer
+# exists in 0.112.0 — do not use it.
 ```
 
 ## Callback Functions
